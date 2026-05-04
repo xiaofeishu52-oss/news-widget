@@ -1,0 +1,56 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+.Spotlight-V100
+.Trashes
+
+# IDE / Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.zed/
+.cursor/
+.windsurf/
+
+# Rust / Tauri
+src-tauri/target/
+src-tauri/Cargo.lock      # 库为 false，应用可保留；首次 commit 后此行可删
+src-tauri/gen/
+
+# Node / Frontend
+node_modules/
+dist/
+dist-ssr/
+.vite/
+.turbo/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+
+# Build output
+build/
+out/
+
+# Env / Secrets
+.env
+.env.*
+!.env.example
+
+# Tests / Coverage
+coverage/
+.nyc_output/
+
+# Tauri build artifacts
+src-tauri/target/release/bundle/
+
+# Logs (虽然写到 ~/Library/Logs，但本地调试可能产出)
+logs/
+*.log
