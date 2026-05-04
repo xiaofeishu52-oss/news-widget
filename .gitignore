@@ -54,3 +54,8 @@ src-tauri/target/release/bundle/
 # Logs (虽然写到 ~/Library/Logs，但本地调试可能产出)
 logs/
 *.log
+
+# Python (spike scripts)
+scripts/.venv/
+scripts/__pycache__/
+scripts/*.pyc

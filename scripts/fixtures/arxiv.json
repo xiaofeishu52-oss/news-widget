@@ -1,0 +1,142 @@
+[
+  {
+    "external_id": "2605.00814v1",
+    "title": "Persistent Visual Memory: Sustaining Perception for Deep Generation in LVLMs",
+    "url": "https://arxiv.org/pdf/2605.00814v1",
+    "summary": "While autoregressive Large Vision-Language Models (LVLMs) demonstrate remarkable proficiency in multimodal tasks, they face a \"Visual Signal Dilution\" phenomenon, where the accumulation of textual history expands the attention partition function, causing visual attention to decay inversely with generated sequence length. To counteract this, we propose Persistent Visual Memory (PVM), a lightweight learnable module designed to ensure sustained, on-demand visual perception. Integrated as a parallel",
+    "published_at": "2026-05-01T17:54:37Z"
+  },
+  {
+    "external_id": "2605.00803v1",
+    "title": "Can Coding Agents Reproduce Findings in Computational Materials Science?",
+    "url": "https://arxiv.org/pdf/2605.00803v1",
+    "summary": "Large language models are increasingly deployed as autonomous coding agents and have achieved remarkably strong performance on software engineering benchmarks. However, it is unclear whether such success transfers to computational scientific workflows, where tasks require not only strong coding ability, but also the ability to navigate complex, domain-specific procedures and to interpret results in the context of scientific claims. To address this question, we present AutoMat, a benchmark for ev",
+    "published_at": "2026-05-01T17:42:12Z"
+  },
+  {
+    "external_id": "2605.00796v1",
+    "title": "When RAG Chatbots Expose Their Backend: An Anonymized Case Study of Privacy and Security Risks in Patient-Facing Medical AI",
+    "url": "https://arxiv.org/pdf/2605.00796v1",
+    "summary": "Background: Patient-facing medical chatbots based on retrieval-augmented generation (RAG) are increasingly promoted to deliver accessible, grounded health information. AI-assisted development lowers the barrier to building them, but they still demand rigorous security, privacy, and governance controls. Objective: To report an anonymized, non-destructive security assessment of a publicly accessible patient-facing medical RAG chatbot and identify governance lessons for safe deployment of generativ",
+    "published_at": "2026-05-01T17:29:09Z"
+  },
+  {
+    "external_id": "2605.00793v1",
+    "title": "Unsupervised Denoising of Real Clinical Low Dose Liver CT with Perceptual Attention Networks",
+    "url": "https://arxiv.org/pdf/2605.00793v1",
+    "summary": "With the development of deep learning, medical image processing has been widely used to assist clinical research. This paper focuses on the denoising problem of low-dose computed tomography using deep learning. Although low-dose computed tomography reduces radiation exposure to patients, it also introduces more noise, which may interfere with visual interpretation by physicians and affect diagnostic results. To address this problem, inspired by Cycle-GAN for unsupervised learning, this paper pro",
+    "published_at": "2026-05-01T17:19:15Z"
+  },
+  {
+    "external_id": "2605.00789v1",
+    "title": "Make Your LVLM KV Cache More Lightweight",
+    "url": "https://arxiv.org/pdf/2605.00789v1",
+    "summary": "Key-Value (KV) cache has become a de facto component of modern Large Vision-Language Models (LVLMs) for inference. While it enhances decoding efficiency in Large Language Models (LLMs), its direct adoption in LVLMs introduces substantial GPU memory overhead due to the large number of vision tokens processed during the prefill stage. To tackle this problem, we propose LightKV, a novel approach that reduces KV cache size by exploiting the redundancy among vision-token embeddings. Guided by text pr",
+    "published_at": "2026-05-01T17:11:39Z"
+  },
+  {
+    "external_id": "2605.00782v1",
+    "title": "GeoContra: From Fluent GIS Code to Verifiable Spatial Analysis with Geography-Grounded Repair",
+    "url": "https://arxiv.org/pdf/2605.00782v1",
+    "summary": "Reliable spatial analysis in GIScience requires preserving coordinate semantics, topology, units, and geographic plausibility. Current LLM-based GIS systems generate fluent scripts but rarely enforce these geographic rules at scale. We present GeoContra, a verification and repair framework for LLM-driven Python GIS workflows. It represents each task as an executable geospatial contract-including natural-language questions, schemas, CRS metadata, expected outputs, spatial predicates, topology, me",
+    "published_at": "2026-05-01T16:58:24Z"
+  },
+  {
+    "external_id": "2605.00776v1",
+    "title": "Directed Social Regard: Surfacing Targeted Advocacy, Opposition, Aid, Harms, and Victimization in Online Media",
+    "url": "https://arxiv.org/pdf/2605.00776v1",
+    "summary": "The language in online platforms, influence operations, and political rhetoric frequently directs a mix of pro-social sentiment (e.g., advocacy, helpfulness, compassion) and anti-social sentiment (e.g., threats, opposition, blame) at different topics, all in the same message. While many natural language processing (NLP) tools classify or score a text's overall sentiment as positive, neutral, or negative, these tools cannot report that positive and negative sentiments coexist, and they cannot rep",
+    "published_at": "2026-05-01T16:45:31Z"
+  },
+  {
+    "external_id": "2605.00762v1",
+    "title": "Meritocratic Fairness in Budgeted Combinatorial Multi-armed Bandits via Shapley Values",
+    "url": "https://arxiv.org/pdf/2605.00762v1",
+    "summary": "We propose a new framework for meritocratic fairness in budgeted combinatorial multi-armed bandits with full-bandit feedback (BCMAB-FBF). Unlike semi-bandit feedback, the contribution of individual arms is not received in full-bandit feedback, making the setting significantly more challenging. To compute arm contributions in BCMAB-FBF, we first extend the Shapley value, a classical solution concept from cooperative game theory, to the $K$-Shapley value, which captures the marginal contribution o",
+    "published_at": "2026-05-01T16:20:43Z"
+  },
+  {
+    "external_id": "2605.00742v1",
+    "title": "Position: agentic AI orchestration should be Bayes-consistent",
+    "url": "https://arxiv.org/pdf/2605.00742v1",
+    "summary": "LLMs excel at predictive tasks and complex reasoning tasks, but many high-value deployments rely on decisions under uncertainty, for example, which tool to call, which expert to consult, or how many resources to invest. While the usefulness and feasibility of Bayesian approaches remain unclear for LLM inference, this position paper argues that the control layer of an agentic AI system (that orchestrates LLMs and tools) is a clear case where Bayesian principles should shine. Bayesian decision the",
+    "published_at": "2026-05-01T15:43:43Z"
+  },
+  {
+    "external_id": "2605.00737v1",
+    "title": "To Call or Not to Call: A Framework to Assess and Optimize LLM Tool Calling",
+    "url": "https://arxiv.org/pdf/2605.00737v1",
+    "summary": "Agentic AI architectures augment LLMs with external tools, unlocking strong capabilities. However, tool use is not always beneficial; some calls may be redundant or even harmful. Effective tool use, therefore, hinges on a core LLM decision: whether to call or not call a tool, when performing a task. This decision is particularly challenging for web search tools, where the benefits of external information depend on the model's internal knowledge and its ability to integrate potentially noisy tool",
+    "published_at": "2026-05-01T15:38:13Z"
+  },
+  {
+    "external_id": "2605.00733v1",
+    "title": "EASE: Federated Multimodal Unlearning via Entanglement-Aware Anchor Closure",
+    "url": "https://arxiv.org/pdf/2605.00733v1",
+    "summary": "Federated Multimodal Learning (FML) trains multimodal models across decentralized clients while keeping their image-text pairs private. However, joint embedding training entangles forgotten knowledge across both modalities and client gradient subspaces, hindering federated unlearning. Previous federated unlearning approaches neither sever the cross-modal reconstruction channel mediated by bilinear coupling nor separate forget-exclusive update directions from those shared with retained clients. W",
+    "published_at": "2026-05-01T15:33:38Z"
+  },
+  {
+    "external_id": "2605.00731v1",
+    "title": "Empowering Heterogeneous Graph Foundation Models via Decoupled Relation Alignment",
+    "url": "https://arxiv.org/pdf/2605.00731v1",
+    "summary": "While Graph Foundation Models (GFMs) have achieved remarkable success in homogeneous graphs, extending them to multi-domain heterogeneous graphs (MDHGs) remains a formidable challenge due to cross-type feature shifts and intra-domain relation gaps. Existing global feature alignment methods (PCA or SVD) enforce a shared feature space blindly, which distorts type-specific semantics and disrupts original topologies, inevitably leading to \"Type Collapse\" and \"Relation Confusion\". To address these fu",
+    "published_at": "2026-05-01T15:31:36Z"
+  },
+  {
+    "external_id": "2605.00721v1",
+    "title": "Towards Improving Speaker Distance Estimation through Generative Impulse Response Augmentation",
+    "url": "https://arxiv.org/pdf/2605.00721v1",
+    "summary": "The Room Acoustics and Speaker Distance Estimation (SDE) Challenge at ICASSP 2025 explores the effectiveness of augmented room impulse response (RIR) data for improving SDE model performance. This challenge at GenDARA involves generating RIRs to supplement sparse datasets and fine-tuning SDE models with the augmented data. We employ the open-source fast diffuse room impulse response generator (FastRIR) conditioned only on speaker and listener locations. We design a quality filter to ensure gener",
+    "published_at": "2026-05-01T15:08:42Z"
+  },
+  {
+    "external_id": "2605.00667v1",
+    "title": "Augmented Lagrangian Multiplier Network for State-wise Safety in Reinforcement Learning",
+    "url": "https://arxiv.org/pdf/2605.00667v1",
+    "summary": "Safety is a primary challenge in real-world reinforcement learning (RL). Formulating safety requirements as state-wise constraints has become a prominent paradigm. Handling state-wise constraints with the Lagrangian method requires a distinct multiplier for every state, necessitating neural networks to approximate them as a multiplier network. However, applying standard dual gradient ascent to multiplier networks induces severe training oscillations. This is because the inherent instability of d",
+    "published_at": "2026-05-01T13:46:30Z"
+  },
+  {
+    "external_id": "2605.00664v1",
+    "title": "InpaintSLat: Inpainting Structured 3D Latents via Initial Noise Optimization",
+    "url": "https://arxiv.org/pdf/2605.00664v1",
+    "summary": "We present a training-free approach for controllable 3D inpainting based on initial noise optimization. In the structured 3D latent diffusion framework, we observe that the underlying geometric structure is established during the early stages of the diffusion process and exhibits high sensitivity to the initial noise. Such characteristics compromise stability in tasks like inpainting and editing, where the model must ensure strict alignment with the existing context while synthesizing a new stru",
+    "published_at": "2026-05-01T13:45:25Z"
+  },
+  {
+    "external_id": "2605.00654v1",
+    "title": "Reinforcement Learning with Markov Risk Measures and Multipattern Risk Approximation",
+    "url": "https://arxiv.org/pdf/2605.00654v1",
+    "summary": "For a risk-averse finite-horizon Markov Decision Problem, we introduce a special class of Markov coherent risk measures, called mini-batch measures. We also define the class of multipattern risk-averse problems that generalizes the class of linear systems. We use both concepts in a feature-based $Q$-learning method with multipattern $Q$-factor approximation and we prove a high-probability regret bound of $\\mathcal{O}\\big(H^2 N^H \\sqrt{ K}\\big)$, where $H$ is the horizon, $N$ is the mini-batch si",
+    "published_at": "2026-05-01T13:36:46Z"
+  },
+  {
+    "external_id": "2605.00650v1",
+    "title": "AdaMeZO: Adam-style Zeroth-Order Optimizer for LLM Fine-tuning Without Maintaining the Moments",
+    "url": "https://arxiv.org/pdf/2605.00650v1",
+    "summary": "Fine-tuning LLMs is necessary for various dedicated downstream tasks, but classic backpropagation-based fine-tuning methods require substantial GPU memory. To this end, a recent work, MeZO, which relies solely on forward passes to fine-tune LLMs, significantly reduces GPU requirements at the cost of slower convergence due to its indifference to loss landscapes. Standard solutions, such as Adam, explore loss landscapes by estimating the first- and second-order moments and storing them in memory t",
+    "published_at": "2026-05-01T13:31:35Z"
+  },
+  {
+    "external_id": "2605.00644v1",
+    "title": "Learning Multimodal Energy-Based Model with Multimodal Variational Auto-Encoder via MCMC Revision",
+    "url": "https://arxiv.org/pdf/2605.00644v1",
+    "summary": "Energy-based models (EBMs) are a flexible class of deep generative models and are well-suited to capture complex dependencies in multimodal data. However, learning multimodal EBM by maximum likelihood requires Markov Chain Monte Carlo (MCMC) sampling in the joint data space, where noise-initialized Langevin dynamics often mixes poorly and fails to discover coherent inter-modal relationships. Multimodal VAEs have made progress in capturing such inter-modal dependencies by introducing a shared lat",
+    "published_at": "2026-05-01T13:25:11Z"
+  },
+  {
+    "external_id": "2605.00642v1",
+    "title": "Learn where to Click from Yourself: On-Policy Self-Distillation for GUI Grounding",
+    "url": "https://arxiv.org/pdf/2605.00642v1",
+    "summary": "Graphical User Interface (GUI) grounding maps natural language instructions to the visual coordinates of target elements and serves as a core capability for autonomous GUI agents. Recent reinforcement learning methods (e.g., GRPO) have achieved strong performance, but they rely on expensive multiple rollouts and suffer from sparse signals on hard samples. These limitations make on-policy self-distillation (OPSD), which provides dense token-level supervision from a single rollout, a promising alt",
+    "published_at": "2026-05-01T13:23:26Z"
+  },
+  {
+    "external_id": "2605.00639v1",
+    "title": "Born-Qualified: An Autonomous Framework for Deploying Advanced Energy and Electronic Materials",
+    "url": "https://arxiv.org/pdf/2605.00639v1",
+    "summary": "Autonomous science is transforming how we discover materials and chemical systems for advanced energy technologies. However, many initially promising systems never reach deployment. This \"valley of death\" stems from optimization that prioritizes laboratory metrics over industrial viability. We propose a new strategy: \"born-qualified\" autonomous development, which embeds manufacturability, cost, and durability constraints from the outset. This approach is enabled by four pillars, including the de",
+    "published_at": "2026-05-01T13:21:25Z"
+  }
+]

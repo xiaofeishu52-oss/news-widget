@@ -1,0 +1,51 @@
+[
+  {
+    "external_id": "48002136",
+    "title": "DeepClaude – Claude Code agent loop with DeepSeek V4 Pro",
+    "url": "https://github.com/aattaran/deepclaude",
+    "summary": null,
+    "published_at": 1777846400
+  },
+  {
+    "external_id": "47991981",
+    "title": "OpenAI’s o1 correctly diagnosed 67% of ER patients vs. 50-55% by triage doctors",
+    "url": "https://www.theguardian.com/technology/2026/apr/30/ai-outperforms-doctors-in-harvard-trial-of-emergency-triage-diagnoses",
+    "summary": null,
+    "published_at": 1777768250
+  },
+  {
+    "external_id": "47977026",
+    "title": "DeepSeek V4 – almost on the frontier",
+    "url": "https://simonwillison.net/2026/Apr/24/deepseek-v4/",
+    "summary": null,
+    "published_at": 1777654363
+  },
+  {
+    "external_id": "47994012",
+    "title": "Specsmaxxing – On overcoming AI psychosis, and why I write specs in YAML",
+    "url": "https://acai.sh/blog/specsmaxxing",
+    "summary": null,
+    "published_at": 1777790018
+  },
+  {
+    "external_id": "47992802",
+    "title": "AI, Intimacy, and the Data You Never Meant to Share",
+    "url": "https://fshot.org/techzone/the-algorithm-knows.php",
+    "summary": null,
+    "published_at": 1777776163
+  },
+  {
+    "external_id": "47997777",
+    "title": "AI deleted my most tests, and said \"All Tests Pass\"",
+    "url": "https://typia.io/blog/ai-deleted-my-tests-and-said-all-tests-pass/",
+    "summary": null,
+    "published_at": 1777821302
+  },
+  {
+    "external_id": "47999754",
+    "title": "How Kepler built verifiable AI for financial services with Claude",
+    "url": "https://claude.com/blog/how-kepler-built-verifiable-ai-for-financial-services-with-claude",
+    "summary": null,
+    "published_at": 1777832096
+  }
+]
