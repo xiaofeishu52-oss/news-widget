@@ -3151,6 +3151,2093 @@ git tag m2-complete
 **通过后**：M3 开始堆前端。
 
 
-# M2-后续 待展开
+# M3 · 前端基础（列表 + 刷新 + 点击）
 
-> **占位**：M3 (前端基础) / M4 (动画 + 设置) / M5 (错误处理) / M6 (打包 + CI)。下一次 edit 追加。
+**目标**：DB 里的新闻能在窗口里显示出来。点击标题用系统浏览器打开。手动刷新按钮可用。还**没**动画、**没**设置面板，样式只是基础深空底 + 卡片轮廓。
+
+**预计耗时**：4-6 小时
+
+---
+
+### Task 3.1: Tauri Commands (IPC handlers)
+
+**Files:**
+- Create: `src-tauri/src/commands.rs`
+- Modify: `src-tauri/src/lib.rs` — register handlers
+
+- [ ] **Step 1: 写 `src-tauri/src/commands.rs`**
+
+```rust
+//! Tauri IPC commands. Spec ref: section 7.
+
+use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::db::{queries, queries::SourceConfig, queries::StoredNewsItem, Db};
+use crate::providers::registry;
+
+#[tauri::command]
+pub fn get_news(
+    db: State<Db>,
+    source_id: Option<String>,
+    limit: Option<u32>,
+) -> Result<Vec<StoredNewsItem>, String> {
+    let conn = db.0.lock().map_err(|e| e.to_string())?;
+    queries::get_news(&conn, source_id.as_deref(), limit.unwrap_or(50))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_sources(db: State<Db>) -> Result<Vec<SourceConfig>, String> {
+    let conn = db.0.lock().map_err(|e| e.to_string())?;
+    queries::get_sources(&conn).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn update_source(
+    db: State<Db>,
+    id: String,
+    enabled: bool,
+    refresh_interval_sec: i64,
+) -> Result<(), String> {
+    let conn = db.0.lock().map_err(|e| e.to_string())?;
+    queries::update_source_config(&conn, &id, enabled, refresh_interval_sec)
+        .map_err(|e| e.to_string())
+}
+
+#[derive(serde::Serialize)]
+pub struct RefreshResult {
+    pub total: usize,
+    pub succeeded: usize,
+    pub failed: usize,
+}
+
+#[tauri::command]
+pub async fn refresh_all(app: AppHandle) -> Result<RefreshResult, String> {
+    use chrono::Utc;
+    use futures_util::future::join_all;
+
+    let sources = {
+        let db = app.state::<Db>();
+        let conn = db.0.lock().map_err(|e| e.to_string())?;
+        queries::get_sources(&conn).map_err(|e| e.to_string())?
+    };
+    let registry = registry();
+    let total = sources.iter().filter(|s| s.enabled).count();
+
+    let _ = app.emit("refresh_progress", (0_usize, total));
+
+    let mut tasks = Vec::new();
+    for src in sources.into_iter().filter(|s| s.enabled) {
+        let Some(provider) = registry.get(src.id.as_str()).cloned() else { continue };
+        let config: serde_json::Value = serde_json::from_str(&src.config_json).unwrap_or_default();
+        tasks.push(async move {
+            let result = provider.fetch(&config).await;
+            (src.id, result)
+        });
+    }
+    let results = join_all(tasks).await;
+
+    let mut succeeded = 0;
+    let mut failed = 0;
+    for (i, (id, result)) in results.into_iter().enumerate() {
+        match result {
+            Ok(items) => {
+                let db = app.state::<Db>();
+                let conn = db.0.lock().map_err(|e| e.to_string())?;
+                let inserted = queries::insert_items(&conn, &id, &items).unwrap_or(0);
+                queries::update_source_status(&conn, &id, Utc::now().timestamp(), None).ok();
+                if inserted > 0 {
+                    let _ = app.emit("news_updated", &id);
+                }
+                succeeded += 1;
+            }
+            Err(e) => {
+                let msg = e.to_string();
+                let db = app.state::<Db>();
+                let conn = db.0.lock().map_err(|e| e.to_string())?;
+                queries::update_source_status(&conn, &id, Utc::now().timestamp(), Some(&msg)).ok();
+                let _ = app.emit("source_error", (id, msg));
+                failed += 1;
+            }
+        }
+        let _ = app.emit("refresh_progress", (i + 1, total));
+    }
+
+    Ok(RefreshResult { total, succeeded, failed })
+}
+
+#[tauri::command]
+pub fn open_url(app: AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener().open_url(&url, None::<&str>).map_err(|e| e.to_string())
+}
+```
+
+- [ ] **Step 2: 注册 handlers 到 `lib.rs`**
+
+修改 `src-tauri/src/lib.rs`：
+
+```rust
+pub mod commands;
+// ...
+
+.invoke_handler(tauri::generate_handler![
+    commands::get_news,
+    commands::get_sources,
+    commands::update_source,
+    commands::refresh_all,
+    commands::open_url,
+])
+```
+
+- [ ] **Step 3: 跑 dev 一次确认 IPC 不崩**
+
+```bash
+pnpm tauri dev
+```
+
+打开 DevTools (Tauri 默认快捷键 `Option+Cmd+I`)，控制台手动调：
+
+```js
+await window.__TAURI__.core.invoke('get_news', { limit: 5 })
+```
+
+**Expected:** 返回 NewsItem 数组（如果调度器已经跑过几轮，应该有数据）。
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add .
+git commit -m "feat(commands): wire Tauri IPC handlers
+
+M3 Task 3.1: Frontend can now talk to Rust core.
+- commands::get_news / get_sources / update_source / refresh_all / open_url
+- refresh_all uses join_all for concurrent fetches across enabled sources
+- emits news_updated / source_error / refresh_progress for live UI updates"
+```
+
+---
+
+### Task 3.2: 前端 IPC 客户端 + Zustand Store
+
+**Files:**
+- Create: `src/lib/tauri.ts`
+- Create: `src/lib/format.ts`
+- Create: `src/store.ts`
+- Create: `src/types.ts`
+
+- [ ] **Step 1: 写 `src/types.ts`**
+
+```typescript
+export interface NewsItem {
+  id: number;
+  source_id: string;
+  external_id: string;
+  title: string;
+  url: string;
+  summary: string | null;
+  published_at: number;  // Unix seconds
+  fetched_at: number;
+}
+
+export interface SourceConfig {
+  id: string;
+  name: string;
+  kind: string;
+  config_json: string;
+  enabled: boolean;
+  refresh_interval_sec: number;
+  last_fetched_at: number | null;
+  last_error: string | null;
+}
+
+export interface RefreshResult {
+  total: number;
+  succeeded: number;
+  failed: number;
+}
+
+export type SourceId = 'hackernews' | 'arxiv' | 'kr36' | 'aibase' | 'aibotcn';
+```
+
+- [ ] **Step 2: 写 `src/lib/tauri.ts`（IPC 封装）**
+
+```typescript
+import { invoke } from '@tauri-apps/api/core';
+import { listen, UnlistenFn } from '@tauri-apps/api/event';
+import type { NewsItem, SourceConfig, RefreshResult } from '../types';
+
+export const api = {
+  getNews: (sourceId?: string, limit = 50) =>
+    invoke<NewsItem[]>('get_news', { sourceId, limit }),
+  getSources: () => invoke<SourceConfig[]>('get_sources'),
+  updateSource: (id: string, enabled: boolean, refresh_interval_sec: number) =>
+    invoke<void>('update_source', { id, enabled, refreshIntervalSec: refresh_interval_sec }),
+  refreshAll: () => invoke<RefreshResult>('refresh_all'),
+  openUrl: (url: string) => invoke<void>('open_url', { url }),
+};
+
+export const events = {
+  onNewsUpdated: (cb: (sourceId: string) => void): Promise<UnlistenFn> =>
+    listen<string>('news_updated', (e) => cb(e.payload)),
+  onSourceError: (cb: (sourceId: string, error: string) => void): Promise<UnlistenFn> =>
+    listen<[string, string]>('source_error', (e) => cb(e.payload[0], e.payload[1])),
+  onRefreshProgress: (cb: (completed: number, total: number) => void): Promise<UnlistenFn> =>
+    listen<[number, number]>('refresh_progress', (e) => cb(e.payload[0], e.payload[1])),
+};
+```
+
+- [ ] **Step 3: 写 `src/lib/format.ts`（时间格式化）**
+
+```typescript
+export function relativeTime(unixSec: number, now = Date.now()): string {
+  const diff = Math.max(0, now / 1000 - unixSec);
+  if (diff < 60) return '刚刚';
+  if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
+  return `${Math.floor(diff / 86400)} 天前`;
+}
+
+export const SOURCE_BADGE_CLASS: Record<string, string> = {
+  hackernews: 'text-source-hn',
+  arxiv: 'text-source-arxiv',
+  kr36: 'text-source-kr36',
+  aibase: 'text-source-aibase',
+  aibotcn: 'text-source-aibotcn',
+};
+```
+
+- [ ] **Step 4: 写 `src/store.ts`（Zustand）**
+
+```typescript
+import { create } from 'zustand';
+import type { NewsItem, SourceConfig } from './types';
+import { api } from './lib/tauri';
+
+interface State {
+  items: NewsItem[];
+  sources: SourceConfig[];
+  selectedSource: string | 'all';
+  isRefreshing: boolean;
+  refreshProgress: { completed: number; total: number } | null;
+  errors: Record<string, string>;
+  lastUpdated: number | null;  // Unix seconds
+
+  loadNews: () => Promise<void>;
+  loadSources: () => Promise<void>;
+  refreshAll: () => Promise<void>;
+  setSelectedSource: (id: string | 'all') => void;
+  setError: (sourceId: string, error: string) => void;
+  clearError: (sourceId: string) => void;
+  setRefreshProgress: (completed: number, total: number) => void;
+}
+
+export const useStore = create<State>((set, get) => ({
+  items: [],
+  sources: [],
+  selectedSource: 'all',
+  isRefreshing: false,
+  refreshProgress: null,
+  errors: {},
+  lastUpdated: null,
+
+  loadNews: async () => {
+    const { selectedSource } = get();
+    const items = await api.getNews(
+      selectedSource === 'all' ? undefined : selectedSource,
+      50,
+    );
+    set({ items, lastUpdated: Math.floor(Date.now() / 1000) });
+  },
+  loadSources: async () => {
+    const sources = await api.getSources();
+    set({ sources });
+  },
+  refreshAll: async () => {
+    set({ isRefreshing: true, refreshProgress: { completed: 0, total: 0 } });
+    try {
+      await api.refreshAll();
+      await get().loadNews();
+      await get().loadSources();
+    } finally {
+      set({ isRefreshing: false, refreshProgress: null });
+    }
+  },
+  setSelectedSource: (id) => {
+    set({ selectedSource: id });
+    get().loadNews();
+  },
+  setError: (sourceId, error) =>
+    set((s) => ({ errors: { ...s.errors, [sourceId]: error } })),
+  clearError: (sourceId) =>
+    set((s) => {
+      const { [sourceId]: _, ...rest } = s.errors;
+      return { errors: rest };
+    }),
+  setRefreshProgress: (completed, total) =>
+    set({ refreshProgress: { completed, total } }),
+}));
+```
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add .
+git commit -m "feat(frontend): add IPC client + Zustand store + types
+
+M3 Task 3.2: State management foundation.
+- types.ts: NewsItem, SourceConfig, RefreshResult mirror Rust
+- lib/tauri.ts: typed wrappers around invoke + listen
+- lib/format.ts: relativeTime + source badge color map
+- store.ts: actions for loadNews, refreshAll, source selection, errors"
+```
+
+---
+
+### Task 3.3: NewsCard + NewsList 组件
+
+**Files:**
+- Create: `src/components/NewsCard.tsx`
+- Create: `src/components/NewsList.tsx`
+
+- [ ] **Step 1: 写 `src/components/NewsCard.tsx`**
+
+```tsx
+import { clsx } from 'clsx';
+import type { NewsItem } from '../types';
+import { relativeTime, SOURCE_BADGE_CLASS } from '../lib/format';
+import { api } from '../lib/tauri';
+
+interface Props {
+  item: NewsItem;
+  now: number;  // 提升到 list 层每分钟 tick，避免每张卡片各自 setInterval
+}
+
+export function NewsCard({ item, now }: Props) {
+  const onClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    api.openUrl(item.url).catch(console.error);
+  };
+  return (
+    <a
+      href={item.url}
+      onClick={onClick}
+      className={clsx(
+        'block backdrop-blur-xl bg-bg-surface',
+        'border border-subtle rounded-2xl p-3',
+        'shadow-[0_20px_60px_-15px_rgba(0,0,0,0.5),inset_0_0_0_1px_rgba(255,255,255,0.02)]',
+        'hover:bg-bg-surface-hover hover:-translate-y-0.5',
+        'hover:shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)]',
+        'transition-all duration-300 ease-out-expo cursor-pointer',
+        'no-underline',
+      )}
+    >
+      <div className="flex items-center gap-2 mb-1.5">
+        <span className={clsx(
+          'text-[10px] uppercase tracking-wider font-mono',
+          SOURCE_BADGE_CLASS[item.source_id] ?? 'text-text-tertiary',
+        )}>
+          {sourceLabel(item.source_id)}
+        </span>
+        <span className="text-[10px] text-text-tertiary font-mono">
+          {relativeTime(item.published_at, now)}
+        </span>
+      </div>
+      <h3 className="text-[13px] leading-relaxed text-text-primary font-medium line-clamp-3">
+        {item.title}
+      </h3>
+    </a>
+  );
+}
+
+function sourceLabel(id: string): string {
+  switch (id) {
+    case 'hackernews': return 'HN';
+    case 'arxiv': return 'arXiv';
+    case 'kr36': return '36氪';
+    case 'aibase': return 'AIbase';
+    case 'aibotcn': return 'ai-bot';
+    default: return id;
+  }
+}
+```
+
+注意：`line-clamp-3` 需要 Tailwind 内置 plugin（Tailwind 3.3+ 默认包含）。
+
+- [ ] **Step 2: 写 `src/components/NewsList.tsx`**
+
+```tsx
+import { useEffect, useState } from 'react';
+import { useStore } from '../store';
+import { NewsCard } from './NewsCard';
+
+export function NewsList() {
+  const items = useStore((s) => s.items);
+  const [now, setNow] = useState(Date.now());
+
+  // 每 60 秒更新一次"相对时间"基准
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+
+  if (items.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-full text-text-tertiary text-sm">
+        暂无新闻 · 等待首次抓取...
+      </div>
+    );
+  }
+
+  return (
+    <ul className="flex flex-col gap-2 px-3 pb-3 overflow-y-auto h-full no-scrollbar">
+      {items.map((item) => (
+        <li key={item.id}>
+          <NewsCard item={item} now={now} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+加 `no-scrollbar` utility：在 `src/index.css` 末尾追加：
+
+```css
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}
+```
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add .
+git commit -m "feat(ui): NewsCard with hover lift + NewsList with relative time"
+```
+
+---
+
+### Task 3.4: TitleBar + RefreshButton
+
+**Files:**
+- Create: `src/components/TitleBar.tsx`
+- Create: `src/components/RefreshButton.tsx`
+
+- [ ] **Step 1: 写 `src/components/RefreshButton.tsx`**
+
+```tsx
+import { clsx } from 'clsx';
+import { useStore } from '../store';
+
+export function RefreshButton() {
+  const isRefreshing = useStore((s) => s.isRefreshing);
+  const refresh = useStore((s) => s.refreshAll);
+  return (
+    <button
+      onClick={refresh}
+      disabled={isRefreshing}
+      className={clsx(
+        'w-7 h-7 rounded-full flex items-center justify-center',
+        'bg-bg-surface hover:bg-bg-surface-hover',
+        'border border-subtle',
+        'text-text-secondary hover:text-accent-cyan',
+        'transition-colors duration-200',
+        isRefreshing && 'animate-spin',
+      )}
+      aria-label="刷新"
+      title="刷新所有源"
+    >
+      <RefreshIcon />
+    </button>
+  );
+}
+
+function RefreshIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
+      <path d="M21 3v5h-5" />
+      <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
+      <path d="M3 21v-5h5" />
+    </svg>
+  );
+}
+```
+
+- [ ] **Step 2: 写 `src/components/TitleBar.tsx`**
+
+```tsx
+import { RefreshButton } from './RefreshButton';
+
+interface Props {
+  onSettings: () => void;
+}
+
+export function TitleBar({ onSettings }: Props) {
+  return (
+    <header
+      className="flex items-center justify-between px-3 py-2 select-none"
+      data-tauri-drag-region   // 标记此区域可拖动整个窗口
+    >
+      <div className="flex items-center gap-2">
+        <div className="w-2 h-2 rounded-full bg-accent-cyan/70" />
+        <span className="text-[11px] uppercase tracking-wider font-mono text-text-secondary">
+          AI Pulse
+        </span>
+      </div>
+      <div className="flex items-center gap-1.5">
+        <RefreshButton />
+        <button
+          onClick={onSettings}
+          className="w-7 h-7 rounded-full flex items-center justify-center bg-bg-surface hover:bg-bg-surface-hover border border-subtle text-text-secondary hover:text-text-primary transition-colors"
+          aria-label="设置"
+          title="设置"
+        >
+          <GearIcon />
+        </button>
+      </div>
+    </header>
+  );
+}
+
+function GearIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </svg>
+  );
+}
+```
+
+注意：`data-tauri-drag-region` 是 Tauri 内置 attribute，标记此元素拖拽时移动整个窗口。
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add .
+git commit -m "feat(ui): TitleBar (drag region) + RefreshButton with spin state"
+```
+
+---
+
+### Task 3.5: SourceTabs (源过滤)
+
+**Files:**
+- Create: `src/components/SourceTabs.tsx`
+
+- [ ] **Step 1: 写 `src/components/SourceTabs.tsx`**
+
+```tsx
+import { clsx } from 'clsx';
+import { useStore } from '../store';
+
+const TABS = [
+  { id: 'all',        label: '全部' },
+  { id: 'hackernews', label: 'HN' },
+  { id: 'arxiv',      label: 'arXiv' },
+  { id: 'kr36',       label: '36氪' },
+  { id: 'aibase',     label: 'AIbase' },
+  { id: 'aibotcn',    label: 'ai-bot' },
+] as const;
+
+export function SourceTabs() {
+  const selected = useStore((s) => s.selectedSource);
+  const setSelected = useStore((s) => s.setSelectedSource);
+  return (
+    <nav className="flex gap-1 px-3 py-2 overflow-x-auto no-scrollbar select-none">
+      {TABS.map((tab) => (
+        <button
+          key={tab.id}
+          onClick={() => setSelected(tab.id)}
+          className={clsx(
+            'px-2.5 py-1 text-[11px] rounded-full font-mono whitespace-nowrap',
+            'border transition-all duration-200',
+            selected === tab.id
+              ? 'bg-accent-cyan/10 border-accent-cyan/40 text-accent-cyan'
+              : 'bg-bg-surface border-subtle text-text-secondary hover:bg-bg-surface-hover',
+          )}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+```
+
+- [ ] **Step 2: Commit**
+
+```bash
+git add .
+git commit -m "feat(ui): SourceTabs filter row"
+```
+
+---
+
+### Task 3.6: 拼装 App + 验收
+
+**Files:**
+- Modify: `src/App.tsx`
+- Modify: `src/main.tsx`
+
+- [ ] **Step 1: 改写 `src/App.tsx`**
+
+```tsx
+import { useEffect, useState } from 'react';
+import { useStore } from './store';
+import { events } from './lib/tauri';
+import { TitleBar } from './components/TitleBar';
+import { SourceTabs } from './components/SourceTabs';
+import { NewsList } from './components/NewsList';
+
+export default function App() {
+  const loadNews = useStore((s) => s.loadNews);
+  const loadSources = useStore((s) => s.loadSources);
+  const [showSettings, setShowSettings] = useState(false);
+
+  useEffect(() => {
+    loadSources();
+    loadNews();
+
+    const unsubs: Promise<() => void>[] = [];
+    unsubs.push(events.onNewsUpdated(() => loadNews()));
+    unsubs.push(events.onSourceError((sid, msg) => {
+      console.warn(`[source ${sid}] ${msg}`);
+      useStore.getState().setError(sid, msg);
+    }));
+    unsubs.push(events.onRefreshProgress((c, t) =>
+      useStore.getState().setRefreshProgress(c, t)
+    ));
+
+    return () => {
+      unsubs.forEach(p => p.then(f => f()));
+    };
+  }, [loadNews, loadSources]);
+
+  return (
+    <div className="h-full flex flex-col bg-bg-primary/60 backdrop-blur-3xl rounded-2xl border border-subtle overflow-hidden">
+      <TitleBar onSettings={() => setShowSettings(true)} />
+      <SourceTabs />
+      <div className="flex-1 min-h-0">
+        <NewsList />
+      </div>
+      {/* SettingsPanel + StatusBar 在 M4 加 */}
+    </div>
+  );
+}
+```
+
+注意：根容器用 `bg-bg-primary/60 backdrop-blur-3xl` 实现毛玻璃外壳。`rounded-2xl` 让窗口看起来圆角（配合 `tauri.conf.json` 的 `transparent: true`）。
+
+- [ ] **Step 2: 检查 `src/main.tsx`**
+
+确认它 import 了 `App` 和 `index.css`：
+
+```tsx
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App';
+import './index.css';
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+);
+```
+
+- [ ] **Step 3: 跑 dev 验收**
+
+```bash
+pnpm tauri dev
+```
+
+**预期：**
+1. 窗口右上角，深空底，毛玻璃感
+2. 顶部有 "AI Pulse" 标题 + 刷新按钮 + 设置齿轮
+3. 中间是源 tabs：[全部] [HN] [arXiv] [36氪] [AIbase] [ai-bot]
+4. 下方是新闻卡片列表（如果调度器跑过几轮，应该有数据；否则显示"暂无新闻 · 等待首次抓取..."）
+5. 点刷新按钮，按钮自旋；几秒后列表更新
+6. 点击任一新闻卡片 → 系统浏览器打开原文
+7. 点 tab 切换源，列表对应过滤
+
+- [ ] **Step 4: M3 完成 commit + tag**
+
+```bash
+git add .
+git commit -m "feat(ui): wire all components in App with frosted glass shell
+
+M3 complete: news widget is now end-to-end functional.
+- App mounts, loads sources + news, subscribes to all 3 events
+- Layout: TitleBar (drag) → SourceTabs → NewsList
+- Click card → system browser via openUrl IPC
+- Refresh button triggers refresh_all + UI re-render"
+git tag m3-complete
+```
+
+---
+
+## M3 完成验收
+
+- [ ] 窗口启动后能看到新闻卡片（或"暂无新闻"提示）
+- [ ] 点刷新按钮，按钮旋转，刷新完成后列表更新
+- [ ] 点新闻卡片，系统浏览器打开原文
+- [ ] 切源 tabs，列表对应过滤
+- [ ] 控制台无错误
+- [ ] git tag `m3-complete`
+
+**通过后** 进入 M4：动画 + 设置面板 + 状态栏。
+
+---
+
+# M4 · 动画 + 设置面板 + 状态栏
+
+**目标**：把刷新动画做出来（卡片 stagger 入场）；设置面板能改源开关、刷新频率、窗口位置、开机自启；状态栏显示"5 源 · 最后更新 N 分钟前"，错误源亮红点。
+
+**预计耗时**：4-6 小时
+
+---
+
+### Task 4.1: 卡片 stagger 入场动画
+
+**Files:**
+- Modify: `src/components/NewsList.tsx`
+
+- [ ] **Step 1: 改写 `NewsList.tsx` 用 framer-motion**
+
+```tsx
+import { useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useStore } from '../store';
+import { NewsCard } from './NewsCard';
+
+const containerVariants = {
+  hidden: { transition: { staggerChildren: 0.04, staggerDirection: -1 } },
+  show:   { transition: { staggerChildren: 0.04, delayChildren: 0.05 } },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 16, filter: 'blur(4px)' },
+  show:   {
+    opacity: 1,
+    y: 0,
+    filter: 'blur(0px)',
+    transition: { duration: 0.4, ease: [0.16, 1, 0.3, 1] },
+  },
+};
+
+export function NewsList() {
+  const items = useStore((s) => s.items);
+  const isRefreshing = useStore((s) => s.isRefreshing);
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+
+  if (items.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-full text-text-tertiary text-sm">
+        {isRefreshing ? '正在抓取最新内容...' : '暂无新闻 · 等待首次抓取...'}
+      </div>
+    );
+  }
+
+  return (
+    <motion.ul
+      variants={containerVariants}
+      initial="hidden"
+      animate="show"
+      key={items.length + (items[0]?.id ?? 0)}  // 列表重渲染时重跑动画
+      className="flex flex-col gap-2 px-3 pb-3 overflow-y-auto h-full no-scrollbar"
+    >
+      <AnimatePresence>
+        {items.map((item) => (
+          <motion.li key={item.id} variants={itemVariants} layout>
+            <NewsCard item={item} now={now} />
+          </motion.li>
+        ))}
+      </AnimatePresence>
+    </motion.ul>
+  );
+}
+```
+
+**关键点**：
+- `key={items.length + items[0]?.id}` 让刷新后列表 key 变化 → AnimatePresence 触发整组重新入场
+- `staggerChildren: 0.04` 每张卡片间隔 40ms 入场
+- `filter: blur(4px)` 加柔和模糊感（immersive 风格特征）
+
+- [ ] **Step 2: 跑 dev 验收**
+
+```bash
+pnpm tauri dev
+```
+
+点刷新按钮，应看到卡片**依次淡入**（不是一起出现）。
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add .
+git commit -m "feat(motion): cards stagger in on refresh with blur fade
+
+M4 Task 4.1: framer-motion entrance animation per spec section 10.
+- containerVariants: 40ms staggerChildren
+- itemVariants: opacity + y + blur with cubic-bezier(0.16,1,0.3,1)
+- Key re-bumps on list change to retrigger animation"
+```
+
+---
+
+### Task 4.2: StatusBar（最后更新 + 源状态指示灯）
+
+**Files:**
+- Create: `src/components/StatusBar.tsx`
+- Modify: `src/App.tsx` — 加 StatusBar
+
+- [ ] **Step 1: 写 `src/components/StatusBar.tsx`**
+
+```tsx
+import { useEffect, useState } from 'react';
+import { clsx } from 'clsx';
+import { useStore } from '../store';
+import { relativeTime } from '../lib/format';
+
+export function StatusBar() {
+  const sources = useStore((s) => s.sources);
+  const errors = useStore((s) => s.errors);
+  const lastUpdated = useStore((s) => s.lastUpdated);
+  const refreshProgress = useStore((s) => s.refreshProgress);
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+
+  const enabledCount = sources.filter((s) => s.enabled).length;
+  const errorCount = Object.keys(errors).length;
+  const okCount = enabledCount - errorCount;
+
+  return (
+    <footer className="flex items-center justify-between px-3 py-1.5 border-t border-subtle text-[10px] font-mono text-text-tertiary select-none">
+      <div className="flex items-center gap-1.5">
+        {sources.map((src) => {
+          const hasError = !!errors[src.id];
+          if (!src.enabled) return null;
+          return (
+            <span
+              key={src.id}
+              title={hasError ? `${src.name}: ${errors[src.id]}` : `${src.name} 正常`}
+              className={clsx(
+                'w-1.5 h-1.5 rounded-full',
+                hasError ? 'bg-source-arxiv' : 'bg-source-kr36',
+              )}
+            />
+          );
+        })}
+        <span className="ml-1">
+          {refreshProgress
+            ? `正在刷新 ${refreshProgress.completed}/${refreshProgress.total}`
+            : `${okCount}/${enabledCount} 正常`}
+        </span>
+      </div>
+      <div>
+        {lastUpdated ? `更新于 ${relativeTime(lastUpdated, now)}` : '尚未更新'}
+      </div>
+    </footer>
+  );
+}
+```
+
+- [ ] **Step 2: 把 StatusBar 加到 App**
+
+修改 `src/App.tsx` 的 JSX：
+
+```tsx
+<div className="h-full flex flex-col bg-bg-primary/60 backdrop-blur-3xl rounded-2xl border border-subtle overflow-hidden">
+  <TitleBar onSettings={() => setShowSettings(true)} />
+  <SourceTabs />
+  <div className="flex-1 min-h-0">
+    <NewsList />
+  </div>
+  <StatusBar />
+</div>
+```
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add .
+git commit -m "feat(ui): StatusBar with source dots + last-updated relative time"
+```
+
+---
+
+### Task 4.3: SettingsPanel — 源开关 + 频率
+
+**Files:**
+- Create: `src/components/SettingsPanel.tsx`
+- Modify: `src/App.tsx`
+
+- [ ] **Step 1: 写 `src/components/SettingsPanel.tsx`**
+
+```tsx
+import { useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useStore } from '../store';
+import { api } from '../lib/tauri';
+import type { SourceConfig } from '../types';
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+}
+
+const FREQ_OPTIONS = [
+  { value: 600,   label: '10 分钟' },
+  { value: 1800,  label: '30 分钟' },
+  { value: 3600,  label: '1 小时' },
+  { value: 7200,  label: '2 小时' },
+  { value: 21600, label: '6 小时' },
+  { value: 86400, label: '1 天' },
+];
+
+export function SettingsPanel({ open, onClose }: Props) {
+  const sources = useStore((s) => s.sources);
+  const loadSources = useStore((s) => s.loadSources);
+  const [draft, setDraft] = useState<SourceConfig[]>([]);
+
+  useEffect(() => {
+    if (open) setDraft(sources);
+  }, [open, sources]);
+
+  const updateLocal = (id: string, patch: Partial<SourceConfig>) => {
+    setDraft((d) => d.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+  };
+
+  const save = async () => {
+    for (const s of draft) {
+      const orig = sources.find((o) => o.id === s.id);
+      if (!orig) continue;
+      if (orig.enabled !== s.enabled || orig.refresh_interval_sec !== s.refresh_interval_sec) {
+        await api.updateSource(s.id, s.enabled, s.refresh_interval_sec);
+      }
+    }
+    await loadSources();
+    onClose();
+  };
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="absolute inset-0 z-10 bg-bg-primary/85 backdrop-blur-2xl flex flex-col"
+        >
+          <header className="flex items-center justify-between px-3 py-2 border-b border-subtle">
+            <span className="text-[11px] uppercase tracking-wider font-mono text-text-secondary">设置</span>
+            <button onClick={onClose} className="text-text-secondary hover:text-text-primary text-sm">✕</button>
+          </header>
+          <div className="flex-1 overflow-y-auto no-scrollbar p-3 flex flex-col gap-3">
+            {draft.map((src) => (
+              <SourceRow key={src.id} src={src} onChange={(p) => updateLocal(src.id, p)} />
+            ))}
+          </div>
+          <footer className="px-3 py-2 border-t border-subtle flex justify-end gap-2">
+            <button
+              onClick={onClose}
+              className="px-3 py-1 text-[11px] rounded-full border border-subtle text-text-secondary hover:bg-bg-surface-hover"
+            >取消</button>
+            <button
+              onClick={save}
+              className="px-3 py-1 text-[11px] rounded-full bg-accent-cyan/20 border border-accent-cyan/50 text-accent-cyan hover:bg-accent-cyan/30"
+            >保存</button>
+          </footer>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function SourceRow({ src, onChange }: { src: SourceConfig; onChange: (p: Partial<SourceConfig>) => void }) {
+  return (
+    <div className="bg-bg-surface border border-subtle rounded-xl p-3 flex flex-col gap-2">
+      <div className="flex items-center justify-between">
+        <span className="text-[12px] text-text-primary font-medium">{src.name}</span>
+        <Toggle checked={src.enabled} onChange={(v) => onChange({ enabled: v })} />
+      </div>
+      <select
+        value={src.refresh_interval_sec}
+        onChange={(e) => onChange({ refresh_interval_sec: Number(e.target.value) })}
+        disabled={!src.enabled}
+        className="bg-bg-primary border border-subtle rounded-md px-2 py-1 text-[11px] font-mono text-text-secondary disabled:opacity-50"
+      >
+        {FREQ_OPTIONS.map((o) => (
+          <option key={o.value} value={o.value}>{o.label}</option>
+        ))}
+      </select>
+      {src.last_error && (
+        <span className="text-[10px] text-source-arxiv">⚠ {src.last_error}</span>
+      )}
+    </div>
+  );
+}
+
+function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      onClick={() => onChange(!checked)}
+      className={`w-9 h-5 rounded-full transition-colors ${checked ? 'bg-accent-cyan/60' : 'bg-bg-surface-hover'}`}
+    >
+      <span className={`block w-4 h-4 rounded-full bg-white shadow transform transition-transform ${checked ? 'translate-x-4' : 'translate-x-0.5'}`} />
+    </button>
+  );
+}
+```
+
+- [ ] **Step 2: 把 SettingsPanel 接到 App**
+
+修改 `src/App.tsx` 加 import + 渲染：
+
+```tsx
+import { SettingsPanel } from './components/SettingsPanel';
+// ...
+return (
+  <div className="relative h-full ...">
+    <TitleBar onSettings={() => setShowSettings(true)} />
+    {/* ... */}
+    <SettingsPanel open={showSettings} onClose={() => setShowSettings(false)} />
+  </div>
+);
+```
+
+注意：根容器加 `relative` 让 `SettingsPanel` 的 `absolute` 生效。
+
+- [ ] **Step 3: 验收**
+
+启动 dev，点齿轮 → 设置面板从透明叠加上来。能切换开关、改频率、保存。保存后状态栏的源数量随之变。
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add .
+git commit -m "feat(ui): SettingsPanel with source toggle + frequency dropdown"
+```
+
+---
+
+### Task 4.4: 应用级设置（窗口位置 + 自启动）
+
+**Files:**
+- Modify: `src-tauri/src/commands.rs` — 加 get_app_settings / update_app_settings
+- Modify: `src-tauri/src/db/queries.rs` — settings 表读写
+- Modify: `src/components/SettingsPanel.tsx` — 加 app settings 区域
+
+- [ ] **Step 1: 在 Rust 加 settings 读写 + 命令**
+
+`src-tauri/src/db/queries.rs` 末尾追加：
+
+```rust
+pub fn get_setting(conn: &Connection, key: &str) -> rusqlite::Result<Option<String>> {
+    conn.query_row("SELECT value FROM settings WHERE key = ?1", params![key], |r| r.get(0))
+        .map(Some)
+        .or_else(|e| if matches!(e, rusqlite::Error::QueryReturnedNoRows) { Ok(None) } else { Err(e) })
+}
+
+pub fn set_setting(conn: &Connection, key: &str, value: &str) -> rusqlite::Result<()> {
+    conn.execute(
+        "INSERT INTO settings (key, value) VALUES (?1, ?2)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        params![key, value],
+    )?;
+    Ok(())
+}
+```
+
+`src-tauri/src/commands.rs` 末尾追加：
+
+```rust
+#[derive(serde::Serialize, serde::Deserialize, Clone)]
+pub struct AppSettings {
+    pub window_corner: String,  // "top-left" | "top-right" | "bottom-left" | "bottom-right"
+    pub autostart: bool,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self { window_corner: "top-right".into(), autostart: false }
+    }
+}
+
+#[tauri::command]
+pub fn get_app_settings(db: State<Db>) -> Result<AppSettings, String> {
+    let conn = db.0.lock().map_err(|e| e.to_string())?;
+    let json = queries::get_setting(&conn, "app").map_err(|e| e.to_string())?;
+    Ok(json.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())
+}
+
+#[tauri::command]
+pub fn update_app_settings(
+    app: AppHandle,
+    db: State<Db>,
+    settings: AppSettings,
+) -> Result<(), String> {
+    {
+        let conn = db.0.lock().map_err(|e| e.to_string())?;
+        let s = serde_json::to_string(&settings).map_err(|e| e.to_string())?;
+        queries::set_setting(&conn, "app", &s).map_err(|e| e.to_string())?;
+    }
+
+    // 立即应用：窗口位置
+    if let Some(window) = app.get_webview_window("main") {
+        #[cfg(target_os = "macos")]
+        unsafe {
+            if let Some((sw, sh)) = crate::macos_window::main_screen_size() {
+                let size = window.outer_size().ok();
+                let (w, h) = size.map(|s| (s.width as f64, s.height as f64)).unwrap_or((320.0, 288.0));
+                let pad = 16.0;
+                let (x, y) = match settings.window_corner.as_str() {
+                    "top-left"     => (pad, pad),
+                    "top-right"    => (sw - w - pad, pad),
+                    "bottom-left"  => (pad, sh - h - pad),
+                    "bottom-right" => (sw - w - pad, sh - h - pad),
+                    _ => (sw - w - pad, pad),
+                };
+                let _ = window.set_position(tauri::LogicalPosition::new(x, y));
+            }
+        }
+    }
+
+    // 自启动
+    use tauri_plugin_autostart::ManagerExt;
+    let autostart_manager = app.autolaunch();
+    if settings.autostart {
+        let _ = autostart_manager.enable();
+    } else {
+        let _ = autostart_manager.disable();
+    }
+
+    Ok(())
+}
+```
+
+注册到 `lib.rs` 的 `invoke_handler`：
+
+```rust
+.invoke_handler(tauri::generate_handler![
+    commands::get_news,
+    commands::get_sources,
+    commands::update_source,
+    commands::refresh_all,
+    commands::open_url,
+    commands::get_app_settings,
+    commands::update_app_settings,
+])
+```
+
+并在 plugin 链上加 autostart：
+
+```rust
+.plugin(tauri_plugin_autostart::init(
+    tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+    None,
+))
+```
+
+- [ ] **Step 2: 前端 store + IPC 加 app settings**
+
+`src/types.ts` 加：
+```typescript
+export interface AppSettings {
+  window_corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+  autostart: boolean;
+}
+```
+
+`src/lib/tauri.ts` 加：
+```typescript
+import type { AppSettings } from '../types';
+// ... 在 api 对象中加：
+getAppSettings: () => invoke<AppSettings>('get_app_settings'),
+updateAppSettings: (settings: AppSettings) => invoke<void>('update_app_settings', { settings }),
+```
+
+`src/store.ts` 在 State 中加 `appSettings: AppSettings | null`，加 actions `loadAppSettings` / `updateAppSettings`，方式同 sources。
+
+- [ ] **Step 3: 在 SettingsPanel 加应用区域**
+
+在 `SettingsPanel` 的 sources 列表上方加：
+
+```tsx
+{appSettings && (
+  <div className="bg-bg-surface border border-subtle rounded-xl p-3 flex flex-col gap-2">
+    <span className="text-[11px] uppercase tracking-wider font-mono text-text-secondary">应用</span>
+    <label className="flex items-center justify-between text-[12px]">
+      <span>窗口位置</span>
+      <select
+        value={appSettings.window_corner}
+        onChange={(e) => setAppDraft({ ...appDraft, window_corner: e.target.value as any })}
+        className="bg-bg-primary border border-subtle rounded-md px-2 py-1 text-[11px] font-mono"
+      >
+        <option value="top-left">左上</option>
+        <option value="top-right">右上</option>
+        <option value="bottom-left">左下</option>
+        <option value="bottom-right">右下</option>
+      </select>
+    </label>
+    <label className="flex items-center justify-between text-[12px]">
+      <span>开机自启</span>
+      <Toggle checked={appDraft.autostart} onChange={(v) => setAppDraft({ ...appDraft, autostart: v })} />
+    </label>
+  </div>
+)}
+```
+
+`save` 函数里加 `await api.updateAppSettings(appDraft)`。
+
+- [ ] **Step 4: Commit + tag M4**
+
+```bash
+git add .
+git commit -m "feat(settings): window corner + autostart with immediate apply
+
+M4 Task 4.4: AppSettings persisted to settings table.
+- Backend: get_app_settings / update_app_settings, autostart plugin wired
+- Frontend: SettingsPanel shows app section with corner dropdown + autostart toggle
+- Saving immediately moves window + (de)registers launch agent"
+git tag m4-complete
+```
+
+---
+
+## M4 完成验收
+
+- [ ] 刷新时卡片 stagger 入场动画流畅，无卡顿
+- [ ] 状态栏显示源数量、错误数、最后更新时间
+- [ ] 设置面板能改源开关和频率，保存后立即生效（状态栏数字变）
+- [ ] 设置面板能改窗口位置（左上/右上/左下/右下），保存后窗口立即移动
+- [ ] 开机自启开关能切换（验证：打开后重启系统看是否自启动）
+- [ ] git tag `m4-complete`
+
+**通过后** 进入 M5：错误处理 + 日志 + 容错。
+
+---
+
+# M5 · 错误处理 + 日志 + 容错
+
+**目标**：日志写到 `~/Library/Logs/news-widget/app.log`，按天滚动保留 7 天。设置面板和状态栏对错误源有可见提示。一个 provider 抛 panic 不会让整个 scheduler 崩溃。
+
+**预计耗时**：2-3 小时
+
+---
+
+### Task 5.1: tracing 日志配置
+
+**Files:**
+- Create: `src-tauri/src/logging.rs`
+- Modify: `src-tauri/src/lib.rs` — 在 setup 起始处调用 logging::init()
+
+- [ ] **Step 1: 写 `src-tauri/src/logging.rs`**
+
+```rust
+//! Tracing setup: stdout + rolling file in ~/Library/Logs/news-widget/.
+
+use std::path::PathBuf;
+use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
+
+/// Returns the log directory path. Caller should ensure it exists.
+pub fn log_dir() -> PathBuf {
+    if let Some(home) = dirs::home_dir() {
+        home.join("Library").join("Logs").join("news-widget")
+    } else {
+        std::env::temp_dir().join("news-widget-logs")
+    }
+}
+
+/// Initialize logging. Must be called once, early in setup hook.
+/// Returns a guard that must be kept alive (otherwise file appender flushes on drop).
+pub fn init() -> tracing_appender::non_blocking::WorkerGuard {
+    let dir = log_dir();
+    std::fs::create_dir_all(&dir).ok();
+
+    let file_appender = tracing_appender::rolling::daily(&dir, "app.log");
+    let (non_blocking, guard) = tracing_appender::non_blocking(file_appender);
+
+    let env_filter = EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| EnvFilter::new("info,news_widget_app_lib=debug"));
+
+    tracing_subscriber::registry()
+        .with(env_filter)
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_writer(std::io::stdout)
+                .with_target(false)
+                .compact(),
+        )
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_writer(non_blocking)
+                .with_target(false)
+                .with_ansi(false),
+        )
+        .init();
+
+    tracing::info!("logging initialized; log dir: {:?}", dir);
+    guard
+}
+```
+
+加依赖：
+
+```toml
+[dependencies]
+dirs = "5"
+```
+
+- [ ] **Step 2: 在 lib.rs setup 顶部初始化 + 保留 guard**
+
+```rust
+pub mod logging;
+// ...
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let _log_guard = logging::init();  // 必须保留到进程结束
+
+    tauri::Builder::default()
+        // ... 其他 plugins
+        .setup(|app| {
+            // ...
+            Ok(())
+        })
+        // ...
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+
+    // _log_guard 在这里 drop，flush 日志
+}
+```
+
+- [ ] **Step 3: 加 `open_log_dir` 命令**
+
+`src-tauri/src/commands.rs` 末尾：
+
+```rust
+#[tauri::command]
+pub fn open_log_dir(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = crate::logging::log_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(dir.to_string_lossy().to_string(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+```
+
+注册到 invoke_handler。前端 `lib/tauri.ts` 加 `openLogDir: () => invoke<void>('open_log_dir')`。
+
+- [ ] **Step 4: 在 SettingsPanel 加"打开日志目录"按钮**
+
+`SettingsPanel.tsx` 的应用设置区域加：
+
+```tsx
+<button
+  onClick={() => api.openLogDir()}
+  className="self-start px-3 py-1 text-[11px] rounded-full border border-subtle text-text-secondary hover:bg-bg-surface-hover"
+>
+  打开日志目录
+</button>
+```
+
+- [ ] **Step 5: 跑 dev + 验证日志文件**
+
+```bash
+pnpm tauri dev &
+sleep 5
+ls ~/Library/Logs/news-widget/
+tail -20 ~/Library/Logs/news-widget/app.log.$(date +%Y-%m-%d)
+```
+
+**Expected:** 日志文件存在，包含 `logging initialized` / `db initialized` 等信息。
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add .
+git commit -m "feat(logging): tracing → ~/Library/Logs/news-widget/ daily rotation
+
+M5 Task 5.1:
+- logging::init() returns WorkerGuard (kept alive in run())
+- daily rotation, plain ANSI to stdout, no-ansi to file
+- Settings panel has 'open log dir' button
+- open_log_dir command exposed via tauri-plugin-opener"
+```
+
+---
+
+### Task 5.2: Provider panic 隔离 + 容错测试
+
+**Files:**
+- Modify: `src-tauri/src/scheduler.rs` — 用 `tokio::task::spawn` 隔离 panic
+- Create: `src-tauri/tests/scheduler_resilience_test.rs`
+
+- [ ] **Step 1: 改 scheduler 用 spawn 包装 fetch**
+
+修改 `src-tauri/src/scheduler.rs` 的 `schedule_one`：
+
+```rust
+pub async fn schedule_one(
+    app: AppHandle,
+    provider: Arc<dyn SourceProvider>,
+    config: serde_json::Value,
+    refresh_interval_sec: u64,
+) {
+    let mut backoff = BackoffState::default();
+    loop {
+        let id = provider.id();
+
+        // 用 spawn + JoinHandle 隔离 panic
+        let provider_clone = provider.clone();
+        let config_clone = config.clone();
+        let join_result = tokio::spawn(async move {
+            provider_clone.fetch(&config_clone).await
+        }).await;
+
+        let result = match join_result {
+            Ok(r) => r,
+            Err(e) if e.is_panic() => {
+                tracing::error!("source {} PANICKED: {:?}", id, e);
+                Err(crate::providers::ProviderError::Parse(format!("panic: {:?}", e)))
+            }
+            Err(e) => Err(crate::providers::ProviderError::Parse(e.to_string())),
+        };
+
+        match result {
+            Ok(items) => {
+                // ... 原有处理
+            }
+            Err(e) => {
+                // ... 原有处理
+            }
+        }
+    }
+}
+```
+
+- [ ] **Step 2: 写测试 `src-tauri/tests/scheduler_resilience_test.rs`**
+
+```rust
+//! Verify scheduler keeps running after a provider panics.
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use news_widget_app_lib::providers::{NewsItem, ProviderError, SourceProvider};
+
+struct PanickingProvider {
+    calls: Arc<AtomicUsize>,
+}
+
+#[async_trait]
+impl SourceProvider for PanickingProvider {
+    fn id(&self) -> &'static str { "panicker" }
+    fn display_name(&self) -> &'static str { "Panicker" }
+    async fn fetch(&self, _: &serde_json::Value) -> Result<Vec<NewsItem>, ProviderError> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        panic!("intentional panic for test");
+    }
+}
+
+#[tokio::test]
+async fn panic_in_provider_is_caught() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let provider: Arc<dyn SourceProvider> = Arc::new(PanickingProvider { calls: calls.clone() });
+
+    let provider_clone = provider.clone();
+    let result = tokio::spawn(async move {
+        provider_clone.fetch(&serde_json::Value::Null).await
+    }).await;
+
+    assert!(result.is_err(), "spawn should return Err for panic");
+    assert!(result.as_ref().err().unwrap().is_panic());
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+}
+```
+
+注：`schedule_one` 本身因为是无限循环，难以直接测；这里测的是 `tokio::spawn` 对 panic 的隔离行为，配合代码 review 验证调度循环不会崩。
+
+- [ ] **Step 3: 测试 + Commit**
+
+```bash
+cargo test --test scheduler_resilience_test
+git add .
+git commit -m "feat(scheduler): isolate provider panics via tokio::spawn
+
+M5 Task 5.2: One bad provider can no longer take down the whole scheduler.
+- schedule_one wraps fetch in spawn, catches JoinHandle::Err panic
+- Test verifies spawn + panic detection contract"
+```
+
+---
+
+### Task 5.3: DB 写入失败容错
+
+**Files:**
+- Modify: `src-tauri/src/scheduler.rs` — DB 错误降级处理
+- Modify: `src-tauri/src/commands.rs` — 同样
+
+- [ ] **Step 1: 把 unwrap 全部改为 if-let / map_err + warn**
+
+搜索 `src-tauri/src/scheduler.rs` 和 `commands.rs` 中所有 `.unwrap()` 在 DB 操作上的，改为：
+
+```rust
+let conn_result = db.0.lock();
+let conn = match conn_result {
+    Ok(c) => c,
+    Err(e) => {
+        tracing::error!("db mutex poisoned: {}", e);
+        // 退避 + continue
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        continue;
+    }
+};
+```
+
+对于 `queries::insert_items` / `update_source_status` 失败，也用 `if let Err(e) = ... { tracing::warn!(...) }` 而不是 unwrap。
+
+- [ ] **Step 2: 跑 cargo clippy 确保无 unwrap on DB**
+
+```bash
+cargo clippy -- -D clippy::unwrap_used  # 临时开 deny
+```
+
+如果有遗漏，按 lint 提示改。改完撤回 lint 设置。
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add .
+git commit -m "refactor(resilience): replace unwrap on DB ops with logged warn + continue
+
+M5 Task 5.3: Scheduler / commands no longer crash on transient DB errors."
+```
+
+---
+
+### Task 5.4: M5 完成验收
+
+- [ ] **Step 1: 模拟一个源失败，确认其他源继续工作**
+
+临时把 `src-tauri/src/providers/aibase.rs` 的 `URL` 改成一个不存在的域名（如 `https://nonexistent-domain-test.invalid`）。
+
+```bash
+pnpm tauri dev
+```
+
+观察：
+- 控制台应该看到 `source aibase fetch failed: ...` 日志
+- 状态栏应该有 1 个红点
+- 其他 4 个源仍正常工作，新闻列表有数据
+- 设置面板里 aibase 的卡片显示 ⚠ 错误信息
+
+测试完恢复正确 URL。
+
+- [ ] **Step 2: tag M5**
+
+```bash
+git tag m5-complete
+```
+
+---
+
+## M5 完成验收
+
+- [ ] 日志文件按天写入 `~/Library/Logs/news-widget/app.log.YYYY-MM-DD`
+- [ ] 设置面板"打开日志目录"按钮工作
+- [ ] 一个源 panic 不影响 scheduler 主循环
+- [ ] 一个源 fetch 失败/网络错误不影响其他源
+- [ ] DB 暂时锁定不会让程序崩溃，会退避重试
+- [ ] git tag `m5-complete`
+
+**通过后** 进入 M6：打包 + CI + README。
+
+---
+
+# M6 · 打包 + CI + README
+
+**目标**：能产出 `.dmg` 文件让另一台 Mac 装上跑；GitHub Actions 跑 PR 校验 + tag 触发 Release；README 让新用户能装起来。
+
+**预计耗时**：3-4 小时
+
+---
+
+### Task 6.1: 应用图标
+
+**Files:**
+- Create: `src-tauri/icons/` 整套图标
+- Modify: `src-tauri/tauri.conf.json` — 引用图标
+
+- [ ] **Step 1: 准备一张 1024×1024 PNG**
+
+用任何工具（Figma / 在线生成器 / Midjourney）做一张方形 1024×1024 PNG，主题 "AI 新闻 / 深空脉冲"。放到 `src-tauri/icon.png`。
+
+可选：用一个 Unicode 字符做占位（比如 ⚡），后续替换。
+
+```bash
+# 简单占位：用 ImageMagick 生成（可选）
+magick -size 1024x1024 xc:'#0c0e14' \
+  -fill '#7dd3fc' -gravity center \
+  -font Arial-Bold -pointsize 600 -annotate +0+50 '⚡' \
+  src-tauri/icon.png
+```
+
+- [ ] **Step 2: 用 Tauri CLI 生成全套**
+
+```bash
+pnpm tauri icon src-tauri/icon.png
+```
+
+**Expected:** `src-tauri/icons/` 下出现一堆 `32x32.png` / `128x128.png` / `icon.icns` / `icon.ico` 等。
+
+- [ ] **Step 3: 检查 `tauri.conf.json` 引用**
+
+确认 `bundle.icon` 字段：
+
+```json
+"bundle": {
+  "icon": [
+    "icons/32x32.png",
+    "icons/128x128.png",
+    "icons/128x128@2x.png",
+    "icons/icon.icns",
+    "icons/icon.ico"
+  ]
+}
+```
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src-tauri/icon.png src-tauri/icons/
+git commit -m "feat(brand): app icon + macOS .icns variants
+
+M6 Task 6.1: Generated via 'pnpm tauri icon'."
+```
+
+---
+
+### Task 6.2: 打包 .dmg + 本地验证
+
+**Files:**
+- Modify: `src-tauri/tauri.conf.json` — bundle 配置
+
+- [ ] **Step 1: 配置 `bundle` 字段**
+
+`src-tauri/tauri.conf.json` 的 `bundle` 对象：
+
+```json
+"bundle": {
+  "active": true,
+  "targets": ["dmg", "app"],
+  "category": "Productivity",
+  "shortDescription": "AI news desktop widget",
+  "longDescription": "A floating macOS desktop widget that aggregates AI news from HackerNews, arXiv, 36Kr, AIbase Daily, and ai-bot.cn.",
+  "icon": [
+    "icons/32x32.png",
+    "icons/128x128.png",
+    "icons/128x128@2x.png",
+    "icons/icon.icns"
+  ],
+  "macOS": {
+    "minimumSystemVersion": "11.0",
+    "exceptionDomain": ""
+  }
+}
+```
+
+`productName` 字段：
+
+```json
+"productName": "News Widget"
+```
+
+- [ ] **Step 2: 跑 release build**
+
+```bash
+pnpm tauri build
+```
+
+这会跑 ~5-10 分钟。**Expected:** `src-tauri/target/release/bundle/dmg/News Widget_0.1.0_aarch64.dmg`（或 universal）。
+
+- [ ] **Step 3: 在另一个用户/clean 环境测试 .dmg**
+
+```bash
+open "src-tauri/target/release/bundle/dmg/News Widget_0.1.0_aarch64.dmg"
+```
+
+把 News Widget.app 拖到 Applications。从 Launchpad 启动。
+
+**首次启动会被 Gatekeeper 拦截** — 在 Finder Applications 文件夹右键 News Widget → "打开" → "仍要打开"。
+
+**预期**：窗口出现，DB 在 `~/Library/Application Support/com.zhangapple.news-widget/news.sqlite` 自动创建，正常拉数据。
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add .
+git commit -m "feat(bundle): configure .dmg packaging for macOS distribution
+
+M6 Task 6.2: First .dmg produced. Tested on local clean install."
+```
+
+---
+
+### Task 6.3: GitHub Actions CI + Release
+
+**Files:**
+- Create: `.github/workflows/ci.yml`
+- Create: `.github/workflows/release.yml`
+
+- [ ] **Step 1: 写 `.github/workflows/ci.yml`**
+
+```yaml
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  rust:
+    name: Rust (fmt + clippy + test)
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: cargo fmt --check
+      - run: cargo clippy -- -D warnings
+      - run: cargo test --release
+
+  frontend:
+    name: Frontend (lint + test + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tsc --noEmit
+      - run: pnpm vite build
+```
+
+- [ ] **Step 2: 写 `.github/workflows/release.yml`**
+
+```yaml
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  build-and-release:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Tauri app
+        run: pnpm tauri build
+
+      - name: Upload .dmg to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            src-tauri/target/release/bundle/dmg/*.dmg
+          generate_release_notes: true
+```
+
+- [ ] **Step 3: 推到 GitHub（需要先创建仓库）**
+
+如果你还没在 GitHub 上建仓库：
+
+```bash
+# 在 GitHub web 上创建 news-widget 仓库（private 或 public 都行）
+git remote add origin git@github.com:<your-username>/news-widget.git
+git branch -M main
+git push -u origin main --tags
+```
+
+CI 会立即对 main push 触发一次。
+
+- [ ] **Step 4: 测试 release flow**
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+去 GitHub Actions 看 `release` workflow 跑完，应该有一个 v0.1.0 release 带 .dmg attachment。
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add .
+git commit -m "ci: GitHub Actions for PR + tag release
+
+M6 Task 6.3:
+- ci.yml: runs fmt/clippy/test on Rust + tsc + vite build on frontend
+- release.yml: builds .dmg on macos-latest, attaches to GitHub Release
+- v0.1.0 tag verifies end-to-end"
+```
+
+---
+
+### Task 6.4: README
+
+**Files:**
+- Create: `README.md`
+
+- [ ] **Step 1: 写 README**
+
+```markdown
+# News Widget
+
+AI 新闻桌面部件 — 一个常驻 macOS 桌面右上角的小窗，聚合 5 个 AI 新闻源，每小时自动刷新。
+
+![status](https://img.shields.io/badge/platform-macOS-lightgrey)
+![status](https://img.shields.io/badge/status-MVP-orange)
+
+## 功能
+
+- 🪟 macOS 桌面部件层（在所有窗口之后、壁纸之上）
+- 📰 5 个聚合源：HackerNews · arXiv cs.AI · 36氪 AI · AIbase Daily · ai-bot.cn
+- 🔄 每小时自动刷新（可在设置中改）
+- 🔗 点击标题用系统浏览器打开原文
+- ⚙️ 设置面板：源开关 / 频率 / 窗口位置 / 开机自启
+- 🌌 视觉：immersive 深空风格（毛玻璃 + 冷青光 accent）
+
+## 安装（用户）
+
+1. 从 [Releases](../../releases) 下载最新 `.dmg`
+2. 双击挂载，把 `News Widget.app` 拖到 `Applications`
+3. **首次启动**：Finder 中右键 → "打开" → "仍要打开"（绕过 Gatekeeper，因为应用未做 Apple 公证签名）
+4. 窗口默认出现在屏幕右上角；用 macOS "显示桌面"手势可以看到它
+
+> 应用只在你本机运行，不上传任何数据。所有抓取通过 HTTPS 直接访问公开数据源。
+
+## 数据存放
+
+- 数据库：`~/Library/Application Support/com.zhangapple.news-widget/news.sqlite`
+- 日志：`~/Library/Logs/news-widget/app.log.<date>`
+
+卸载：删除 `Applications/News Widget.app` + 上述两个目录。
+
+## 开发（开发者）
+
+需要：macOS · Xcode CLT · Rust 1.75+ · Node 20+ · pnpm 9+
+
+```bash
+git clone <this-repo>
+cd news-widget
+pnpm install
+pnpm tauri dev
+```
+
+构建 `.dmg`：
+
+```bash
+pnpm tauri build
+# 产物：src-tauri/target/release/bundle/dmg/*.dmg
+```
+
+跑测试：
+
+```bash
+cd src-tauri && cargo test
+pnpm tsc --noEmit
+```
+
+## 架构
+
+```
+Tauri (Rust + React)
+├─ Rust core
+│  ├─ providers/      5 个 SourceProvider 实现
+│  ├─ scheduler.rs    每源独立 tokio task + 指数退避
+│  ├─ db/             SQLite (rusqlite)
+│  ├─ commands.rs     IPC handlers
+│  └─ macos_window.rs NSWindow 桌面部件层桥接
+└─ React frontend
+   ├─ App.tsx
+   ├─ store.ts        Zustand
+   └─ components/     NewsCard / NewsList / SettingsPanel / ...
+```
+
+详细设计：[docs/superpowers/specs/2026-05-04-news-widget-s1-design.md](docs/superpowers/specs/2026-05-04-news-widget-s1-design.md)
+
+实施计划：[docs/superpowers/plans/2026-05-04-news-widget-s1-implementation.md](docs/superpowers/plans/2026-05-04-news-widget-s1-implementation.md)
+
+## 数据源
+
+| 源 | 接口 | 频率默认 |
+|---|---|---|
+| HackerNews | Firebase API + AI 关键词过滤 | 1h |
+| arXiv cs.AI | Atom XML | 24h |
+| 36氪 AI | HTML (Next.js __NEXT_DATA__ + DOM fallback) | 1h |
+| AIbase Daily | HTML | 2h |
+| ai-bot.cn | RSS（首选）/ HTML（fallback） | 1h |
+
+## 路线图
+
+- ✅ S1 (当前): MVP 桌面部件
+- 🚧 S2: 选条目 → LLM 生成文章 + 配图（素材池）
+- 🔮 S3: 一键填充到「人人都是产品经理」/ 小红书发布草稿（**不做全自动发布**，合规原因）
+
+## 已知限制
+
+- 仅 macOS，没做 Windows/Linux 支持
+- 应用未签名公证，首次启动需要绕过 Gatekeeper
+- 部分国内源可能因网站改版而暂时失效（fixture-driven 测试可快速修复）
+- 不抓需要登录的源（Twitter/小红书/抖音不在 S1 范围）
+
+## License
+
+MIT (or your choice).
+```
+
+- [ ] **Step 2: Commit + 完成 M6**
+
+```bash
+git add README.md
+git commit -m "docs: README with install + dev + architecture sections
+
+M6 Task 6.4: User-facing entrypoint."
+git tag m6-complete
+git tag s1-mvp-complete
+```
+
+---
+
+## M6 完成验收
+
+- [ ] `.dmg` 在另一台 Mac 上能装上、能跑（包括 Gatekeeper 绕过流程已经验证）
+- [ ] CI workflow 在 PR 上跑通
+- [ ] Release workflow 在 v0.1.0 tag 上产出 .dmg attachment
+- [ ] README 让 0 上下文新用户能装起来
+- [ ] git tag `m6-complete` 和 `s1-mvp-complete`
+
+---
+
+# 全部完成！🎉
+
+## 整体验收 (S1 MVP 全部 done)
+
+按 spec 第 20 节验收清单：
+
+- [ ] macOS `.dmg` 能装在另一台 Mac 上直接跑
+- [ ] 窗口出现在桌面部件层
+- [ ] 5 个源都能至少拉到一次数据
+- [ ] 单源失败不影响其他源
+- [ ] 手动刷新按钮工作，卡片 stagger 动画流畅
+- [ ] 点击条目打开系统浏览器
+- [ ] 设置面板能改源开关和频率，改动立即生效
+- [ ] 重启应用后，之前拉的数据还在
+- [ ] 状态栏显示"最后更新 N 分钟前"且每分钟递增
+- [ ] `cargo test` 和 `pnpm test` 全绿
+- [ ] README 能指导一个新用户装起来
+
+## 后续
+
+接下来要继续做：
+
+1. **S2 设计阶段**：用 brainstorming skill 重启一轮，专门设计"选新闻 → LLM 生成文章 + 配图"
+2. **S3 设计阶段**：在 S2 完成后，专门设计"半自动发布到外部平台"
+3. **S1 优化**：根据日用反馈，迭代 V1.x（如全文搜索、收藏、全键盘操作）
+
+---
+
+# 自检（writing-plans skill）
+
+## Spec 覆盖
+
+| Spec 章节 | 覆盖 task |
+|---|---|
+| §1-3 背景/目标/非目标 | Plan 头部 + M0-M6 整体范围声明 |
+| §4 高层架构 | M1 (壳) + M2 (provider/scheduler) 拼出 |
+| §5 数据模型 | M1 Task 1.4 + M2 Task 2.7 |
+| §6 SourceProvider trait | M2 Tasks 2.1-2.6 |
+| §7 IPC 接口 | M3 Task 3.1 + M4 Task 4.4 |
+| §8 NSWindow 桥接 | M1 Task 1.3 |
+| §9 前端组件 | M3 Tasks 3.2-3.6 + M4 Tasks 4.1-4.4 |
+| §10 视觉规范 | M1 Task 1.2 (Tailwind) + M3 (component CSS) + M4 Task 4.1 (motion) |
+| §10.5 依赖清单 | M1 Task 1.2 |
+| §11 错误处理 | M5 Tasks 5.2-5.3 |
+| §12 日志 | M5 Task 5.1 |
+| §13 测试策略 | TDD 贯穿 M1.4, M2.2-2.8, M5.2 |
+| §14 打包 | M6 Tasks 6.1-6.2 |
+| §15 CI | M6 Task 6.3 |
+| §16 项目结构 | 文件结构总览 + 各 task |
+| §17 里程碑 | M0-M6 一一对应 |
+| §18 风险 | M0 Task 0.5 (decision) + M5 Tasks (容错) |
+| §19 V2 预留 | 在 plan 头部 + Roadmap 注明 |
+| §20 验收清单 | M6 末尾整体验收清单 |
+
+## 占位符扫描
+
+- 文中提到 "实施时根据 M0 实际改顺序"、"如果 spike 选了 RSS / 选了 HTML" — 这些是**有意的条件分支**（取决于 M0 结果），不是 placeholder。Task 0.5 强制把这些决策固化下来。
+- `<RSS_URL_FROM_SPIKE>` (M2 Task 2.6 Step 1) 是占位符，但前面有"根据 spike 决策"的明确说明，可以接受。
+
+## 类型一致性
+
+- `NewsItem` (Rust struct) 和 `NewsItem` (TS interface) 字段一一对应 ✅
+- `SourceConfig` 同上 ✅
+- IPC commands 入参 (Rust `#[tauri::command]` 函数签名) 与前端 `invoke()` 调用一致 ✅
+- Event payload 类型在 Rust `app.emit()` 和 TS `listen<T>` 上对齐 ✅
+
+## 范围
+
+- 单一 plan，单一可交付物（S1 MVP）✅
+- 没有把 S2/S3 内容混进来 ✅
+
