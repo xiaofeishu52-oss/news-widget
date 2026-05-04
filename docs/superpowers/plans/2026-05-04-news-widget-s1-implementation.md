@@ -1585,6 +1585,1572 @@ git log --oneline | head -5
 
 ---
 
-# M2-M6 待展开
+# M2 · 5 个 Provider + Scheduler
 
-> **占位**：M1 完成验收后，按相同颗粒度展开 M2-M6。
+**目标**：5 个 `SourceProvider` 实现都通过 TDD（用 M0 的 fixture 做单测），Scheduler 能并发跑所有 enabled 源、单源失败用退避不影响其他、新条目通过 Tauri event 推给前端。
+
+**依赖**：M0 fixtures（在 `scripts/fixtures/`）。我们把它们 copy 到 `src-tauri/tests/fixtures/`（避免单测依赖 scripts/ 目录）。
+
+**预计耗时**：6-9 小时
+
+---
+
+### Task 2.1: SourceProvider trait + 类型定义
+
+**Files:**
+- Create: `src-tauri/src/providers/mod.rs`
+- Create: `src-tauri/src/providers/types.rs`
+- Modify: `src-tauri/src/lib.rs` — 加 `pub mod providers;`
+
+- [ ] **Step 1: 写 `src-tauri/src/providers/types.rs`**
+
+```rust
+//! Public types for source providers. Spec ref: section 6.1.
+
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NewsItem {
+    pub external_id: String,
+    pub title: String,
+    pub url: String,
+    pub summary: Option<String>,
+    pub published_at: DateTime<Utc>,
+}
+
+#[derive(thiserror::Error, Debug)]
+pub enum ProviderError {
+    #[error("network error: {0}")]
+    Network(#[from] reqwest::Error),
+    #[error("parse error: {0}")]
+    Parse(String),
+    #[error("rate limited")]
+    RateLimit,
+    #[error("timeout")]
+    Timeout,
+    #[error("io: {0}")]
+    Io(#[from] std::io::Error),
+}
+```
+
+- [ ] **Step 2: 写 `src-tauri/src/providers/mod.rs`（trait + registry）**
+
+```rust
+//! SourceProvider trait + provider registry.
+pub mod types;
+
+pub mod aibase;
+pub mod aibotcn;
+pub mod arxiv;
+pub mod hackernews;
+pub mod kr36;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+
+pub use types::{NewsItem, ProviderError};
+
+#[async_trait]
+pub trait SourceProvider: Send + Sync {
+    fn id(&self) -> &'static str;
+    fn display_name(&self) -> &'static str;
+
+    /// 拉取该源最新的新闻条目。`config` 是源的 `config_json` 反序列化。
+    async fn fetch(&self, config: &serde_json::Value) -> Result<Vec<NewsItem>, ProviderError>;
+}
+
+/// 返回所有可用 provider 的注册表。
+pub fn registry() -> HashMap<&'static str, Arc<dyn SourceProvider>> {
+    let mut m: HashMap<&'static str, Arc<dyn SourceProvider>> = HashMap::new();
+    m.insert("hackernews", Arc::new(hackernews::HackerNewsSource::new()));
+    m.insert("arxiv",      Arc::new(arxiv::ArxivSource::new()));
+    m.insert("kr36",       Arc::new(kr36::Kr36Source::new()));
+    m.insert("aibase",     Arc::new(aibase::AIbaseSource::new()));
+    m.insert("aibotcn",    Arc::new(aibotcn::AiBotCnSource::new()));
+    m
+}
+```
+
+- [ ] **Step 3: 占位 5 个 provider 文件让 cargo check 通过**
+
+每个文件先写一个空骨架，下面任务再填实现。
+
+`src-tauri/src/providers/hackernews.rs`：
+
+```rust
+use async_trait::async_trait;
+use crate::providers::{NewsItem, ProviderError, SourceProvider};
+
+pub struct HackerNewsSource;
+impl HackerNewsSource { pub fn new() -> Self { Self } }
+
+#[async_trait]
+impl SourceProvider for HackerNewsSource {
+    fn id(&self) -> &'static str { "hackernews" }
+    fn display_name(&self) -> &'static str { "Hacker News" }
+    async fn fetch(&self, _config: &serde_json::Value) -> Result<Vec<NewsItem>, ProviderError> {
+        unimplemented!("see Task 2.2")
+    }
+}
+```
+
+复制 5 份这样的骨架（改 struct 名和 id/display_name）。结构都一样，所以这步只是占位。
+
+- [ ] **Step 4: 把 providers 注册到 lib.rs**
+
+`src-tauri/src/lib.rs` 顶部：
+
+```rust
+pub mod db;
+pub mod providers;
+mod macos_window;
+```
+
+- [ ] **Step 5: cargo check + commit**
+
+```bash
+cd src-tauri && cargo check
+git add .
+git commit -m "feat(providers): add SourceProvider trait + 5 stub implementations
+
+M2 Task 2.1: Define the contract; concrete fetches come in Tasks 2.2-2.6.
+- types::{NewsItem, ProviderError}
+- mod.rs::registry() returns all 5 providers (currently unimplemented!)
+- Each provider has its own file under providers/"
+```
+
+---
+
+### Task 2.2: HackerNewsSource 实现 (TDD)
+
+**Files:**
+- Modify: `src-tauri/src/providers/hackernews.rs`
+- Create: `src-tauri/tests/fixtures/hackernews_topstories.json` (复制自 spike)
+- Create: `src-tauri/tests/fixtures/hackernews_item_42.json` (单个 item，从真实 API 抓一个)
+- Create: `src-tauri/tests/provider_hackernews_test.rs`
+
+- [ ] **Step 1: 准备 fixture**
+
+```bash
+mkdir -p src-tauri/tests/fixtures
+# top stories 列表：从 spike 输出复制；它是 ID 数组而非整个 item，再单独抓一个 item
+curl -s "https://hacker-news.firebaseio.com/v0/topstories.json" | head -c 4000 > src-tauri/tests/fixtures/hackernews_topstories.json
+# 抓一个真实 story item 作 fixture
+ITEM_ID=$(curl -s "https://hacker-news.firebaseio.com/v0/topstories.json" | python3 -c "import sys,json; print(json.load(sys.stdin)[0])")
+curl -s "https://hacker-news.firebaseio.com/v0/item/$ITEM_ID.json" > src-tauri/tests/fixtures/hackernews_item_sample.json
+```
+
+确认两个 JSON 文件不为空。
+
+- [ ] **Step 2: 写测试 `src-tauri/tests/provider_hackernews_test.rs`（先红）**
+
+```rust
+//! HackerNews provider unit tests using local fixtures.
+//! Network calls are stubbed via wiremock or the parser is split out.
+//!
+//! Strategy: 把 HTTP 抓取与解析分离。`parse_item` / `filter_ai` 是纯函数，可单测。
+
+use news_widget_app_lib::providers::hackernews::{filter_ai_titles, parse_item};
+
+#[test]
+fn parse_item_extracts_news_item() {
+    let json = include_str!("fixtures/hackernews_item_sample.json");
+    let item = parse_item(json).expect("parse failed");
+    assert!(!item.title.is_empty(), "title should not be empty");
+    assert!(item.url.starts_with("http"), "url should be http(s): {}", item.url);
+    assert!(!item.external_id.is_empty());
+}
+
+#[test]
+fn filter_ai_titles_keeps_relevant_only() {
+    let titles = vec![
+        "OpenAI releases new GPT".to_string(),
+        "How to train your puppy".to_string(),
+        "Anthropic Claude can code".to_string(),
+        "10 cooking tips".to_string(),
+        "DeepSeek beats benchmark".to_string(),
+    ];
+    let filtered = filter_ai_titles(titles.iter().map(|s| s.as_str()));
+    assert_eq!(filtered.len(), 3);
+    assert!(filtered.contains(&0));
+    assert!(filtered.contains(&2));
+    assert!(filtered.contains(&4));
+}
+
+#[test]
+fn filter_excludes_substring_only_matches() {
+    let titles = vec!["aircraft engineering".to_string()];  // 含 "ai" 子串但不是 AI
+    let filtered = filter_ai_titles(titles.iter().map(|s| s.as_str()));
+    assert!(filtered.is_empty(), "AI keyword must respect word boundary");
+}
+```
+
+- [ ] **Step 3: 实现 `src-tauri/src/providers/hackernews.rs`**
+
+```rust
+//! HackerNews provider. Source: https://github.com/HackerNews/API
+//!
+//! Strategy: pull /v0/topstories.json (array of IDs), fetch each /v0/item/{id}.json,
+//! filter by AI keywords, return first 10.
+
+use async_trait::async_trait;
+use chrono::{DateTime, TimeZone, Utc};
+use once_cell::sync::Lazy;
+use regex::Regex;
+use serde::Deserialize;
+
+use crate::providers::{NewsItem, ProviderError, SourceProvider};
+
+const TOP_URL: &str = "https://hacker-news.firebaseio.com/v0/topstories.json";
+const ITEM_URL: &str = "https://hacker-news.firebaseio.com/v0/item/{}.json";
+const TARGET_COUNT: usize = 10;
+const MAX_FETCHES: usize = 80;
+
+static AI_PATTERN: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"(?i)\b(AI|LLM|GPT|Claude|Gemini|OpenAI|Anthropic|DeepSeek|Llama|Mistral|transformer|neural network|machine learning|artificial intelligence)\b"
+    ).unwrap()
+});
+
+#[derive(Debug, Deserialize)]
+struct HnItem {
+    id: u64,
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    url: Option<String>,
+    #[serde(default)]
+    time: Option<i64>,
+    #[serde(rename = "type", default)]
+    item_type: Option<String>,
+}
+
+pub struct HackerNewsSource {
+    client: reqwest::Client,
+}
+
+impl HackerNewsSource {
+    pub fn new() -> Self {
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(10))
+            .build()
+            .expect("client");
+        Self { client }
+    }
+}
+
+/// Pure parser: deserialize one item JSON → NewsItem. Returns Err if the JSON
+/// is not a "story" type or required fields missing.
+pub fn parse_item(json: &str) -> Result<NewsItem, ProviderError> {
+    let item: HnItem =
+        serde_json::from_str(json).map_err(|e| ProviderError::Parse(e.to_string()))?;
+    if item.item_type.as_deref() != Some("story") {
+        return Err(ProviderError::Parse("not a story".into()));
+    }
+    let title = item.title.ok_or_else(|| ProviderError::Parse("no title".into()))?;
+    let url = item
+        .url
+        .unwrap_or_else(|| format!("https://news.ycombinator.com/item?id={}", item.id));
+    let time = item.time.unwrap_or(0);
+    let published_at = Utc.timestamp_opt(time, 0).single().unwrap_or_else(Utc::now);
+    Ok(NewsItem {
+        external_id: item.id.to_string(),
+        title,
+        url,
+        summary: None,
+        published_at,
+    })
+}
+
+/// Pure filter: return indices of titles that match AI keywords.
+pub fn filter_ai_titles<'a>(titles: impl IntoIterator<Item = &'a str>) -> Vec<usize> {
+    titles
+        .into_iter()
+        .enumerate()
+        .filter(|(_, t)| AI_PATTERN.is_match(t))
+        .map(|(i, _)| i)
+        .collect()
+}
+
+#[async_trait]
+impl SourceProvider for HackerNewsSource {
+    fn id(&self) -> &'static str { "hackernews" }
+    fn display_name(&self) -> &'static str { "Hacker News" }
+
+    async fn fetch(&self, _config: &serde_json::Value) -> Result<Vec<NewsItem>, ProviderError> {
+        // 1. fetch top story IDs
+        let ids: Vec<u64> = self
+            .client
+            .get(TOP_URL)
+            .send()
+            .await?
+            .json()
+            .await?;
+
+        let ids = ids.into_iter().take(MAX_FETCHES).collect::<Vec<_>>();
+
+        // 2. concurrently fetch items
+        use futures_util::future::join_all;
+        let fetches = ids.iter().map(|id| {
+            let url = ITEM_URL.replacen("{}", &id.to_string(), 1);
+            let client = self.client.clone();
+            async move {
+                let resp = client.get(&url).send().await.ok()?;
+                resp.text().await.ok()
+            }
+        });
+        let bodies: Vec<Option<String>> = join_all(fetches).await;
+
+        // 3. parse and filter
+        let mut out: Vec<NewsItem> = Vec::with_capacity(TARGET_COUNT);
+        for body in bodies.into_iter().flatten() {
+            if out.len() >= TARGET_COUNT { break; }
+            if let Ok(item) = parse_item(&body) {
+                if AI_PATTERN.is_match(&item.title) {
+                    out.push(item);
+                }
+            }
+        }
+        Ok(out)
+    }
+}
+```
+
+加依赖到 `src-tauri/Cargo.toml`：
+
+```toml
+[dependencies]
+# ... 已有
+regex = "1"
+futures-util = "0.3"
+```
+
+- [ ] **Step 4: 跑测试 + 跑一次真实 fetch**
+
+```bash
+cd src-tauri
+cargo test --test provider_hackernews_test
+```
+
+**Expected: 3 tests PASS**.
+
+可选：写个临时 main 跑一次真实 fetch 验证：
+
+```bash
+cargo run --example fetch_hn  # 后续 Task 不重要，跳过即可
+```
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add .
+git commit -m "feat(provider): implement HackerNewsSource with TDD
+
+M2 Task 2.2: First concrete provider.
+- parse_item: pure JSON → NewsItem
+- filter_ai_titles: pure regex matching with word boundary
+- async fetch: top 80 IDs → concurrent /item fetches → AI filter → take 10
+- 3 unit tests with fixtures, all passing"
+```
+
+---
+
+### Task 2.3: ArxivSource 实现 (TDD)
+
+**Files:**
+- Modify: `src-tauri/src/providers/arxiv.rs`
+- Create: `src-tauri/tests/fixtures/arxiv_response.xml`
+- Create: `src-tauri/tests/provider_arxiv_test.rs`
+
+- [ ] **Step 1: 准备 fixture**
+
+```bash
+curl -s "http://export.arxiv.org/api/query?search_query=cat:cs.AI&sortBy=submittedDate&sortOrder=descending&max_results=20" \
+  > src-tauri/tests/fixtures/arxiv_response.xml
+test -s src-tauri/tests/fixtures/arxiv_response.xml && echo "OK"
+```
+
+- [ ] **Step 2: 写测试 `src-tauri/tests/provider_arxiv_test.rs`**
+
+```rust
+use news_widget_app_lib::providers::arxiv::parse_atom_feed;
+
+#[test]
+fn parse_atom_returns_at_least_5_papers() {
+    let xml = include_str!("fixtures/arxiv_response.xml");
+    let papers = parse_atom_feed(xml).expect("parse failed");
+    assert!(papers.len() >= 5, "got {}", papers.len());
+    let first = &papers[0];
+    assert!(!first.title.is_empty());
+    assert!(first.url.starts_with("http"));
+    assert!(!first.external_id.is_empty(), "arxiv id required for dedup");
+    assert!(first.summary.is_some());
+}
+```
+
+- [ ] **Step 3: 实现 `src-tauri/src/providers/arxiv.rs`**
+
+```rust
+//! arXiv cs.AI provider via Atom XML API.
+
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use quick_xml::events::Event;
+use quick_xml::reader::Reader;
+
+use crate::providers::{NewsItem, ProviderError, SourceProvider};
+
+const API: &str = "http://export.arxiv.org/api/query?search_query=cat:cs.AI&sortBy=submittedDate&sortOrder=descending&max_results=20";
+
+pub struct ArxivSource {
+    client: reqwest::Client,
+}
+
+impl ArxivSource {
+    pub fn new() -> Self {
+        Self {
+            client: reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(15))
+                .build()
+                .expect("client"),
+        }
+    }
+}
+
+/// Pure parser. Extracts entries from Atom feed.
+pub fn parse_atom_feed(xml: &str) -> Result<Vec<NewsItem>, ProviderError> {
+    let mut reader = Reader::from_str(xml);
+    reader.config_mut().trim_text(true);
+
+    let mut out: Vec<NewsItem> = Vec::new();
+    let mut buf = Vec::new();
+
+    let mut in_entry = false;
+    let mut current_tag: Option<String> = None;
+    let mut id = String::new();
+    let mut title = String::new();
+    let mut summary = String::new();
+    let mut published = String::new();
+    let mut pdf_link = String::new();
+
+    loop {
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Start(e)) => {
+                let name = String::from_utf8_lossy(e.name().as_ref()).to_string();
+                if name == "entry" {
+                    in_entry = true;
+                    id.clear(); title.clear(); summary.clear(); published.clear(); pdf_link.clear();
+                } else if in_entry {
+                    current_tag = Some(name.clone());
+                    if name == "link" {
+                        // <link title="pdf" href="..."/>
+                        let mut is_pdf = false;
+                        let mut href = String::new();
+                        for attr in e.attributes().flatten() {
+                            let key = String::from_utf8_lossy(attr.key.as_ref()).to_string();
+                            let val = attr.unescape_value().map(|s| s.to_string()).unwrap_or_default();
+                            if key == "title" && val == "pdf" { is_pdf = true; }
+                            if key == "href" { href = val; }
+                        }
+                        if is_pdf { pdf_link = href; }
+                    }
+                }
+            }
+            Ok(Event::Empty(e)) => {
+                let name = String::from_utf8_lossy(e.name().as_ref()).to_string();
+                if in_entry && name == "link" {
+                    let mut is_pdf = false;
+                    let mut href = String::new();
+                    for attr in e.attributes().flatten() {
+                        let key = String::from_utf8_lossy(attr.key.as_ref()).to_string();
+                        let val = attr.unescape_value().map(|s| s.to_string()).unwrap_or_default();
+                        if key == "title" && val == "pdf" { is_pdf = true; }
+                        if key == "href" { href = val; }
+                    }
+                    if is_pdf { pdf_link = href; }
+                }
+            }
+            Ok(Event::End(e)) => {
+                let name = String::from_utf8_lossy(e.name().as_ref()).to_string();
+                if name == "entry" && in_entry {
+                    let external_id = id.rsplit('/').next().unwrap_or(&id).to_string();
+                    let published_at: DateTime<Utc> = published
+                        .parse()
+                        .unwrap_or_else(|_| Utc::now());
+                    let url = if !pdf_link.is_empty() { pdf_link.clone() } else { id.clone() };
+                    out.push(NewsItem {
+                        external_id,
+                        title: title.trim().to_string(),
+                        url,
+                        summary: Some(summary.trim().chars().take(500).collect()),
+                        published_at,
+                    });
+                    in_entry = false;
+                }
+                current_tag = None;
+            }
+            Ok(Event::Text(t)) => {
+                if let Some(tag) = &current_tag {
+                    let text = t.unescape().map(|s| s.to_string()).unwrap_or_default();
+                    match tag.as_str() {
+                        "id" => id.push_str(&text),
+                        "title" => title.push_str(&text),
+                        "summary" => summary.push_str(&text),
+                        "published" => published.push_str(&text),
+                        _ => {}
+                    }
+                }
+            }
+            Ok(Event::Eof) => break,
+            Err(e) => return Err(ProviderError::Parse(e.to_string())),
+            _ => {}
+        }
+        buf.clear();
+    }
+    Ok(out)
+}
+
+#[async_trait]
+impl SourceProvider for ArxivSource {
+    fn id(&self) -> &'static str { "arxiv" }
+    fn display_name(&self) -> &'static str { "arXiv cs.AI" }
+
+    async fn fetch(&self, _config: &serde_json::Value) -> Result<Vec<NewsItem>, ProviderError> {
+        let body = self.client.get(API).send().await?.text().await?;
+        parse_atom_feed(&body)
+    }
+}
+```
+
+- [ ] **Step 4: 跑测试**
+
+```bash
+cargo test --test provider_arxiv_test
+```
+
+**Expected: PASS**。
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add .
+git commit -m "feat(provider): implement ArxivSource via Atom XML
+
+M2 Task 2.3: arXiv cs.AI provider.
+- parse_atom_feed: pure quick-xml streaming parser
+- async fetch: GET /api/query, parse, return NewsItem[]
+- Test verifies ≥5 papers extracted from real fixture"
+```
+
+---
+
+### Task 2.4: Kr36Source 实现 (TDD)
+
+**Files:**
+- Modify: `src-tauri/src/providers/kr36.rs`
+- Create: `src-tauri/tests/fixtures/kr36_page.html` (从 spike 复制)
+- Create: `src-tauri/tests/provider_kr36_test.rs`
+
+- [ ] **Step 1: 准备 fixture**
+
+```bash
+cp scripts/fixtures/kr36_raw.html src-tauri/tests/fixtures/kr36_page.html
+```
+
+- [ ] **Step 2: 写测试**
+
+```rust
+//! src-tauri/tests/provider_kr36_test.rs
+use news_widget_app_lib::providers::kr36::parse_page;
+
+#[test]
+fn parse_page_extracts_articles() {
+    let html = include_str!("fixtures/kr36_page.html");
+    let items = parse_page(html).expect("parse failed");
+    assert!(items.len() >= 5, "got {}", items.len());
+    for it in &items {
+        assert!(!it.title.is_empty());
+        assert!(it.url.starts_with("https://"));
+        assert!(!it.external_id.is_empty());
+    }
+}
+```
+
+- [ ] **Step 3: 实现 `src-tauri/src/providers/kr36.rs`**
+
+> **重要：** 这里的具体选择器路径取决于 M0 spike 的发现。Plan 给出**两种解析策略**（Next.js __NEXT_DATA__ 优先 + DOM fallback），实施时根据 M0 报告的 strategy 选择对应路径。
+
+```rust
+//! 36Kr AI channel provider.
+//! Strategy A: parse Next.js __NEXT_DATA__ JSON (M0 spike confirmed working)
+//! Strategy B: DOM selector fallback
+
+use async_trait::async_trait;
+use chrono::Utc;
+use scraper::{Html, Selector};
+
+use crate::providers::{NewsItem, ProviderError, SourceProvider};
+
+const URL: &str = "https://36kr.com/information/AI";
+const UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+
+pub struct Kr36Source {
+    client: reqwest::Client,
+}
+
+impl Kr36Source {
+    pub fn new() -> Self {
+        Self {
+            client: reqwest::Client::builder()
+                .user_agent(UA)
+                .timeout(std::time::Duration::from_secs(15))
+                .build()
+                .expect("client"),
+        }
+    }
+}
+
+pub fn parse_page(html: &str) -> Result<Vec<NewsItem>, ProviderError> {
+    // Try __NEXT_DATA__ first
+    if let Some(items) = parse_next_data(html) {
+        if !items.is_empty() {
+            return Ok(items);
+        }
+    }
+    // Fallback to DOM
+    parse_dom(html)
+}
+
+fn parse_next_data(html: &str) -> Option<Vec<NewsItem>> {
+    let doc = Html::parse_document(html);
+    let sel = Selector::parse(r#"script#__NEXT_DATA__"#).ok()?;
+    let script = doc.select(&sel).next()?;
+    let json_text: String = script.text().collect();
+    let data: serde_json::Value = serde_json::from_str(&json_text).ok()?;
+    let articles = walk_for_articles(&data, 0)?;
+
+    let mut out = Vec::new();
+    for a in articles.iter().take(20) {
+        let id = a
+            .get("itemId")
+            .or_else(|| a.get("id"))
+            .or_else(|| a.get("entityId"))
+            .and_then(|v| v.as_str().map(String::from).or_else(|| v.as_i64().map(|n| n.to_string())))
+            .unwrap_or_default();
+        if id.is_empty() { continue; }
+        let title = a.get("templateMaterial")
+            .and_then(|t| t.get("widgetTitle"))
+            .and_then(|v| v.as_str())
+            .or_else(|| a.get("title").and_then(|v| v.as_str()))
+            .unwrap_or("")
+            .to_string();
+        if title.is_empty() { continue; }
+        let summary = a.get("templateMaterial")
+            .and_then(|t| t.get("widgetContent"))
+            .and_then(|v| v.as_str())
+            .map(|s| s.chars().take(300).collect::<String>());
+        let published_at = a.get("publishTime")
+            .and_then(|v| v.as_i64())
+            .and_then(|ms| chrono::DateTime::from_timestamp_millis(ms))
+            .unwrap_or_else(Utc::now);
+        out.push(NewsItem {
+            external_id: id.clone(),
+            title,
+            url: format!("https://36kr.com/p/{}", id),
+            summary,
+            published_at,
+        });
+    }
+    Some(out)
+}
+
+fn walk_for_articles(node: &serde_json::Value, depth: usize) -> Option<&Vec<serde_json::Value>> {
+    if depth > 8 { return None; }
+    if let Some(arr) = node.as_array() {
+        if let Some(first) = arr.first() {
+            if first.is_object() {
+                let keys: Vec<&str> = first.as_object()?.keys().map(|s| s.as_str()).collect();
+                if keys.contains(&"itemId") || keys.contains(&"templateMaterial") {
+                    return Some(arr);
+                }
+            }
+        }
+    }
+    if let Some(obj) = node.as_object() {
+        for (_k, v) in obj {
+            if let Some(found) = walk_for_articles(v, depth + 1) {
+                return Some(found);
+            }
+        }
+    }
+    None
+}
+
+fn parse_dom(html: &str) -> Result<Vec<NewsItem>, ProviderError> {
+    let doc = Html::parse_document(html);
+    let candidates = [
+        "div.information-flow-item",
+        "div.article-item",
+        "a[href^='/p/']",
+    ];
+    for css in candidates {
+        let sel = Selector::parse(css).map_err(|e| ProviderError::Parse(format!("selector: {:?}", e)))?;
+        let cards: Vec<_> = doc.select(&sel).collect();
+        if cards.len() < 3 { continue; }
+        let mut out = Vec::new();
+        let title_sel = Selector::parse("a.article-item-title, h3, .title").unwrap();
+        let link_sel = Selector::parse("a[href^='/p/']").unwrap();
+        for card in cards.into_iter().take(20) {
+            let link_el = card.select(&link_sel).next().or_else(|| card.select(&title_sel).next());
+            let title_el = card.select(&title_sel).next().or(link_el);
+            let (Some(link_el), Some(title_el)) = (link_el, title_el) else { continue };
+            let href = link_el.value().attr("href").unwrap_or("");
+            if href.is_empty() { continue; }
+            let url = if href.starts_with("http") { href.to_string() } else { format!("https://36kr.com{}", href) };
+            let external_id = url.rsplit('/').next().unwrap_or("").to_string();
+            let title = title_el.text().collect::<String>().trim().to_string();
+            if title.is_empty() { continue; }
+            out.push(NewsItem {
+                external_id,
+                title,
+                url,
+                summary: None,
+                published_at: Utc::now(),  // DOM 路径无确切时间
+            });
+        }
+        if !out.is_empty() { return Ok(out); }
+    }
+    Err(ProviderError::Parse("no article cards found".into()))
+}
+
+#[async_trait]
+impl SourceProvider for Kr36Source {
+    fn id(&self) -> &'static str { "kr36" }
+    fn display_name(&self) -> &'static str { "36氪 AI" }
+
+    async fn fetch(&self, _config: &serde_json::Value) -> Result<Vec<NewsItem>, ProviderError> {
+        let body = self.client.get(URL).send().await?.text().await?;
+        parse_page(&body)
+    }
+}
+```
+
+- [ ] **Step 4: 跑测试**
+
+```bash
+cargo test --test provider_kr36_test
+```
+
+**If FAILED:** 看 M0 spike report 中 kr36 选用的策略和实际选择器，更新 `parse_dom` 的 candidates 数组或 `walk_for_articles` 的关键字段。
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add .
+git commit -m "feat(provider): implement Kr36Source with NEXT_DATA + DOM fallback
+
+M2 Task 2.4: 36kr AI channel provider.
+- parse_next_data: walk JSON for article list, robust to schema changes
+- parse_dom: multiple CSS selector candidates as fallback
+- Test against real page fixture from M0 spike"
+```
+
+---
+
+### Task 2.5: AIbaseSource 实现 (TDD)
+
+**Files:**
+- Modify: `src-tauri/src/providers/aibase.rs`
+- Create: `src-tauri/tests/fixtures/aibase_page.html`
+- Create: `src-tauri/tests/provider_aibase_test.rs`
+
+- [ ] **Step 1-2: 准备 fixture + 测试**
+
+```bash
+cp scripts/fixtures/aibase_raw.html src-tauri/tests/fixtures/aibase_page.html
+```
+
+```rust
+// src-tauri/tests/provider_aibase_test.rs
+use news_widget_app_lib::providers::aibase::parse_page;
+
+#[test]
+fn parse_aibase_extracts_at_least_5() {
+    let html = include_str!("fixtures/aibase_page.html");
+    let items = parse_page(html).expect("parse failed");
+    assert!(items.len() >= 5, "got {}", items.len());
+    assert!(items.iter().all(|i| !i.title.is_empty() && i.url.starts_with("http")));
+}
+```
+
+- [ ] **Step 3: 实现 `src-tauri/src/providers/aibase.rs`**
+
+```rust
+//! AIbase Daily provider.
+//! Strategy: HTML scraping with multiple selector candidates per M0 spike.
+
+use async_trait::async_trait;
+use chrono::Utc;
+use scraper::{Html, Selector};
+
+use crate::providers::{NewsItem, ProviderError, SourceProvider};
+
+const URL: &str = "https://news.aibase.com/daily";
+const UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/120.0";
+
+pub struct AIbaseSource {
+    client: reqwest::Client,
+}
+
+impl AIbaseSource {
+    pub fn new() -> Self {
+        Self {
+            client: reqwest::Client::builder()
+                .user_agent(UA)
+                .timeout(std::time::Duration::from_secs(15))
+                .build()
+                .expect("client"),
+        }
+    }
+}
+
+pub fn parse_page(html: &str) -> Result<Vec<NewsItem>, ProviderError> {
+    let doc = Html::parse_document(html);
+    // 候选选择器，按 M0 spike 验证过的排序。实施时根据实际改顺序。
+    let candidates = [
+        "article.post-card",
+        "div.article-item",
+        "a[href*='/news/']",
+        "li.list-item",
+    ];
+    for css in candidates {
+        if let Ok(sel) = Selector::parse(css) {
+            let nodes: Vec<_> = doc.select(&sel).collect();
+            if nodes.len() < 3 { continue; }
+            let mut out = Vec::new();
+            for node in nodes.into_iter().take(20) {
+                let link = if node.value().name() == "a" {
+                    Some(node)
+                } else {
+                    let inner = Selector::parse("a").unwrap();
+                    node.select(&inner).next()
+                };
+                let Some(link) = link else { continue };
+                let href = link.value().attr("href").unwrap_or("");
+                if href.is_empty() { continue; }
+                let url = if href.starts_with("http") {
+                    href.to_string()
+                } else {
+                    format!("https://news.aibase.com{}", href)
+                };
+                let title_sel = Selector::parse("h2, h3, .title, .post-title").unwrap();
+                let title_el = node.select(&title_sel).next().or(Some(link));
+                let title: String = title_el
+                    .map(|e| e.text().collect::<String>().trim().to_string())
+                    .unwrap_or_default();
+                if title.len() < 6 { continue; }
+                let external_id = url.trim_end_matches('/')
+                    .rsplit('/').next().unwrap_or("").to_string();
+                out.push(NewsItem {
+                    external_id,
+                    title,
+                    url,
+                    summary: None,
+                    published_at: Utc::now(),
+                });
+            }
+            if !out.is_empty() { return Ok(out); }
+        }
+    }
+    Err(ProviderError::Parse("AIbase: no items matched any selector".into()))
+}
+
+#[async_trait]
+impl SourceProvider for AIbaseSource {
+    fn id(&self) -> &'static str { "aibase" }
+    fn display_name(&self) -> &'static str { "AIbase Daily" }
+
+    async fn fetch(&self, _config: &serde_json::Value) -> Result<Vec<NewsItem>, ProviderError> {
+        let body = self.client.get(URL).send().await?.text().await?;
+        parse_page(&body)
+    }
+}
+```
+
+- [ ] **Step 4-5: 测试 + Commit**
+
+```bash
+cargo test --test provider_aibase_test
+git add .
+git commit -m "feat(provider): implement AIbaseSource
+
+M2 Task 2.5: AIbase Daily provider with cascading CSS selector candidates."
+```
+
+---
+
+### Task 2.6: AiBotCnSource 实现 (TDD)
+
+**Files:**
+- Modify: `src-tauri/src/providers/aibotcn.rs`
+- Create: `src-tauri/tests/fixtures/aibotcn_page.html` 或 `aibotcn_feed.xml`
+- Create: `src-tauri/tests/provider_aibotcn_test.rs`
+
+> **依赖 M0 spike**：根据 spike 报告，是 RSS 还是 HTML 路径。下面给两种实现的骨架，留下根据 spike 选择的路径。
+
+- [ ] **Step 1-2: Fixture + 测试**
+
+```bash
+# 如果 spike 选了 RSS：
+cp scripts/fixtures/aibotcn.json src-tauri/tests/fixtures/aibotcn_sample.json
+# 同时 curl 一份 RSS XML 作 fixture：
+curl -s "<RSS_URL_FROM_SPIKE>" > src-tauri/tests/fixtures/aibotcn_feed.xml
+# 如果 spike 选了 HTML：
+cp scripts/fixtures/aibotcn_raw.html src-tauri/tests/fixtures/aibotcn_page.html
+```
+
+```rust
+// src-tauri/tests/provider_aibotcn_test.rs
+use news_widget_app_lib::providers::aibotcn::parse_response;
+
+#[test]
+fn parse_aibotcn_extracts_at_least_5() {
+    // 根据 spike 决策选其一：
+    let body = include_str!("fixtures/aibotcn_feed.xml");  // 或 aibotcn_page.html
+    let items = parse_response(body).expect("parse failed");
+    assert!(items.len() >= 5);
+}
+```
+
+- [ ] **Step 3: 实现 `src-tauri/src/providers/aibotcn.rs`**
+
+```rust
+//! ai-bot.cn provider.
+//! Strategy per M0 spike: prefer RSS, fallback to HTML.
+
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use scraper::{Html, Selector};
+
+use crate::providers::{NewsItem, ProviderError, SourceProvider};
+
+const RSS_URL: &str = "https://ai-bot.cn/feed/";  // 实际由 M0 spike 报告确认
+const HTML_URL: &str = "https://ai-bot.cn/daily-ai-news/";
+
+pub struct AiBotCnSource {
+    client: reqwest::Client,
+}
+
+impl AiBotCnSource {
+    pub fn new() -> Self {
+        Self {
+            client: reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(15))
+                .build()
+                .expect("client"),
+        }
+    }
+}
+
+/// Decides RSS vs HTML based on response content.
+pub fn parse_response(body: &str) -> Result<Vec<NewsItem>, ProviderError> {
+    if body.contains("<rss") || body.contains("<feed") {
+        parse_rss(body)
+    } else {
+        parse_html(body)
+    }
+}
+
+fn parse_rss(xml: &str) -> Result<Vec<NewsItem>, ProviderError> {
+    use quick_xml::events::Event;
+    use quick_xml::reader::Reader;
+
+    let mut reader = Reader::from_str(xml);
+    reader.config_mut().trim_text(true);
+    let mut buf = Vec::new();
+    let mut out: Vec<NewsItem> = Vec::new();
+    let mut in_item = false;
+    let mut tag: Option<String> = None;
+    let mut title = String::new();
+    let mut link = String::new();
+    let mut pub_date = String::new();
+    let mut description = String::new();
+
+    loop {
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Start(e)) => {
+                let n = String::from_utf8_lossy(e.name().as_ref()).to_string();
+                if n == "item" || n == "entry" {
+                    in_item = true;
+                    title.clear(); link.clear(); pub_date.clear(); description.clear();
+                } else if in_item {
+                    tag = Some(n);
+                }
+            }
+            Ok(Event::Text(t)) => {
+                if let Some(t_name) = &tag {
+                    let txt = t.unescape().map(|s| s.to_string()).unwrap_or_default();
+                    match t_name.as_str() {
+                        "title" => title.push_str(&txt),
+                        "link" => link.push_str(&txt),
+                        "pubDate" | "published" => pub_date.push_str(&txt),
+                        "description" | "summary" => description.push_str(&txt),
+                        _ => {}
+                    }
+                }
+            }
+            Ok(Event::End(e)) => {
+                let n = String::from_utf8_lossy(e.name().as_ref()).to_string();
+                if (n == "item" || n == "entry") && in_item {
+                    let published_at = DateTime::parse_from_rfc2822(&pub_date)
+                        .map(|d| d.with_timezone(&Utc))
+                        .or_else(|_| pub_date.parse::<DateTime<Utc>>())
+                        .unwrap_or_else(|_| Utc::now());
+                    let external_id = link.clone();
+                    if !title.is_empty() && !link.is_empty() {
+                        out.push(NewsItem {
+                            external_id,
+                            title: title.trim().to_string(),
+                            url: link.clone(),
+                            summary: Some(description.chars().take(300).collect()),
+                            published_at,
+                        });
+                    }
+                    in_item = false;
+                }
+                tag = None;
+            }
+            Ok(Event::Eof) => break,
+            Err(e) => return Err(ProviderError::Parse(e.to_string())),
+            _ => {}
+        }
+        buf.clear();
+    }
+    Ok(out)
+}
+
+fn parse_html(html: &str) -> Result<Vec<NewsItem>, ProviderError> {
+    let doc = Html::parse_document(html);
+    for css in ["article", "div.post", "li.post-item", "a[href*='/daily-ai-news/']"] {
+        let Ok(sel) = Selector::parse(css) else { continue };
+        let nodes: Vec<_> = doc.select(&sel).collect();
+        if nodes.len() < 3 { continue; }
+        let mut out = Vec::new();
+        let link_sel = Selector::parse("a").unwrap();
+        let title_sel = Selector::parse("h2, h3, .entry-title").unwrap();
+        for n in nodes.into_iter().take(20) {
+            let link = if n.value().name() == "a" { Some(n) } else { n.select(&link_sel).next() };
+            let Some(link) = link else { continue };
+            let href = link.value().attr("href").unwrap_or("");
+            if href.is_empty() { continue; }
+            let url = if href.starts_with("http") { href.to_string() } else { format!("https://ai-bot.cn{}", href) };
+            let title_el = n.select(&title_sel).next().or(Some(link));
+            let title = title_el.map(|e| e.text().collect::<String>().trim().to_string()).unwrap_or_default();
+            if title.is_empty() { continue; }
+            let external_id = url.trim_end_matches('/').rsplit('/').next().unwrap_or("").to_string();
+            out.push(NewsItem {
+                external_id,
+                title,
+                url,
+                summary: None,
+                published_at: Utc::now(),
+            });
+        }
+        if !out.is_empty() { return Ok(out); }
+    }
+    Err(ProviderError::Parse("ai-bot.cn: no matches".into()))
+}
+
+#[async_trait]
+impl SourceProvider for AiBotCnSource {
+    fn id(&self) -> &'static str { "aibotcn" }
+    fn display_name(&self) -> &'static str { "AI 工具集" }
+
+    async fn fetch(&self, _config: &serde_json::Value) -> Result<Vec<NewsItem>, ProviderError> {
+        // 优先 RSS
+        let resp = self.client.get(RSS_URL).send().await;
+        if let Ok(r) = resp {
+            if r.status().is_success() {
+                let body = r.text().await?;
+                if body.contains("<rss") || body.contains("<feed") {
+                    if let Ok(items) = parse_rss(&body) {
+                        if !items.is_empty() { return Ok(items); }
+                    }
+                }
+            }
+        }
+        // Fallback: HTML
+        let body = self.client.get(HTML_URL).send().await?.text().await?;
+        parse_html(&body)
+    }
+}
+```
+
+- [ ] **Step 4-5: 测试 + Commit**
+
+```bash
+cargo test --test provider_aibotcn_test
+git add .
+git commit -m "feat(provider): implement AiBotCnSource (RSS preferred, HTML fallback)
+
+M2 Task 2.6: ai-bot.cn provider per M0 spike outcome."
+```
+
+---
+
+### Task 2.7: DB queries — insert_items + get_news (TDD)
+
+**Files:**
+- Modify: `src-tauri/src/db/queries.rs`
+- Create: `src-tauri/tests/db_queries_test.rs`
+
+- [ ] **Step 1: 写测试 `src-tauri/tests/db_queries_test.rs`**
+
+```rust
+use chrono::{TimeZone, Utc};
+use news_widget_app_lib::db::{queries, Db};
+use news_widget_app_lib::providers::NewsItem;
+use std::path::PathBuf;
+use uuid::Uuid;
+
+fn temp_db() -> Db {
+    let mut p = PathBuf::from(std::env::temp_dir());
+    p.push(format!("nw-test-{}.sqlite", Uuid::new_v4()));
+    Db::init(&p).unwrap()
+}
+
+fn sample_item(eid: &str, title: &str) -> NewsItem {
+    NewsItem {
+        external_id: eid.into(),
+        title: title.into(),
+        url: format!("https://example.com/{}", eid),
+        summary: None,
+        published_at: Utc.timestamp_opt(1_700_000_000, 0).single().unwrap(),
+    }
+}
+
+#[test]
+fn insert_items_dedupes_on_external_id() {
+    let db = temp_db();
+    let conn = db.0.lock().unwrap();
+    let items = vec![
+        sample_item("a", "First"),
+        sample_item("b", "Second"),
+        sample_item("a", "Duplicate"),  // 同 external_id 应跳过
+    ];
+    let inserted = queries::insert_items(&conn, "hackernews", &items).unwrap();
+    assert_eq!(inserted, 2);
+
+    let count: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM news_items WHERE source_id='hackernews'", [], |r| r.get(0)
+    ).unwrap();
+    assert_eq!(count, 2);
+}
+
+#[test]
+fn get_news_returns_descending_by_published() {
+    let db = temp_db();
+    let conn = db.0.lock().unwrap();
+    let mut items = vec![
+        sample_item("old", "Old"),
+        sample_item("new", "New"),
+    ];
+    items[1].published_at = Utc.timestamp_opt(1_800_000_000, 0).single().unwrap();
+    queries::insert_items(&conn, "hackernews", &items).unwrap();
+
+    let got = queries::get_news(&conn, None, 10).unwrap();
+    assert_eq!(got.len(), 2);
+    assert_eq!(got[0].title, "New");
+    assert_eq!(got[1].title, "Old");
+}
+
+#[test]
+fn get_news_filters_by_source() {
+    let db = temp_db();
+    let conn = db.0.lock().unwrap();
+    queries::insert_items(&conn, "hackernews", &[sample_item("hn1", "HN")]).unwrap();
+    queries::insert_items(&conn, "arxiv", &[sample_item("ax1", "AX")]).unwrap();
+
+    let got = queries::get_news(&conn, Some("arxiv"), 10).unwrap();
+    assert_eq!(got.len(), 1);
+    assert_eq!(got[0].title, "AX");
+}
+```
+
+- [ ] **Step 2: 实现 `src-tauri/src/db/queries.rs`**
+
+```rust
+//! DB queries.
+
+use chrono::{DateTime, Utc};
+use rusqlite::{params, Connection};
+
+use crate::providers::NewsItem;
+
+#[derive(Debug, serde::Serialize, Clone)]
+pub struct StoredNewsItem {
+    pub id: i64,
+    pub source_id: String,
+    pub external_id: String,
+    pub title: String,
+    pub url: String,
+    pub summary: Option<String>,
+    pub published_at: i64,
+    pub fetched_at: i64,
+}
+
+#[derive(Debug, serde::Serialize, Clone)]
+pub struct SourceConfig {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub config_json: String,
+    pub enabled: bool,
+    pub refresh_interval_sec: i64,
+    pub last_fetched_at: Option<i64>,
+    pub last_error: Option<String>,
+}
+
+/// Insert items, returning count of NEW rows (duplicates ignored).
+pub fn insert_items(conn: &Connection, source_id: &str, items: &[NewsItem]) -> rusqlite::Result<usize> {
+    let now = Utc::now().timestamp();
+    let mut stmt = conn.prepare(
+        "INSERT OR IGNORE INTO news_items
+         (source_id, external_id, title, url, summary, published_at, fetched_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+    )?;
+    let mut inserted = 0;
+    for it in items {
+        let n = stmt.execute(params![
+            source_id,
+            it.external_id,
+            it.title,
+            it.url,
+            it.summary,
+            it.published_at.timestamp(),
+            now,
+        ])?;
+        inserted += n;
+    }
+    Ok(inserted)
+}
+
+/// Get latest news items, optionally filtered by source.
+pub fn get_news(
+    conn: &Connection,
+    source_id: Option<&str>,
+    limit: u32,
+) -> rusqlite::Result<Vec<StoredNewsItem>> {
+    let (sql, has_source) = if source_id.is_some() {
+        ("SELECT id, source_id, external_id, title, url, summary, published_at, fetched_at
+          FROM news_items WHERE source_id = ?1
+          ORDER BY published_at DESC LIMIT ?2", true)
+    } else {
+        ("SELECT id, source_id, external_id, title, url, summary, published_at, fetched_at
+          FROM news_items ORDER BY published_at DESC LIMIT ?1", false)
+    };
+    let mut stmt = conn.prepare(sql)?;
+    let mapper = |row: &rusqlite::Row| -> rusqlite::Result<StoredNewsItem> {
+        Ok(StoredNewsItem {
+            id: row.get(0)?,
+            source_id: row.get(1)?,
+            external_id: row.get(2)?,
+            title: row.get(3)?,
+            url: row.get(4)?,
+            summary: row.get(5)?,
+            published_at: row.get(6)?,
+            fetched_at: row.get(7)?,
+        })
+    };
+    let rows = if has_source {
+        stmt.query_map(params![source_id.unwrap(), limit as i64], mapper)?
+            .collect::<Result<Vec<_>, _>>()?
+    } else {
+        stmt.query_map(params![limit as i64], mapper)?
+            .collect::<Result<Vec<_>, _>>()?
+    };
+    Ok(rows)
+}
+
+pub fn get_sources(conn: &Connection) -> rusqlite::Result<Vec<SourceConfig>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, name, kind, config_json, enabled, refresh_interval_sec, last_fetched_at, last_error
+         FROM sources ORDER BY id"
+    )?;
+    let rows = stmt.query_map([], |row| {
+        Ok(SourceConfig {
+            id: row.get(0)?,
+            name: row.get(1)?,
+            kind: row.get(2)?,
+            config_json: row.get::<_, Option<String>>(3)?.unwrap_or_else(|| "{}".into()),
+            enabled: row.get::<_, i64>(4)? != 0,
+            refresh_interval_sec: row.get(5)?,
+            last_fetched_at: row.get(6)?,
+            last_error: row.get(7)?,
+        })
+    })?.collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+pub fn update_source_status(
+    conn: &Connection,
+    source_id: &str,
+    last_fetched_at: i64,
+    last_error: Option<&str>,
+) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE sources SET last_fetched_at = ?1, last_error = ?2 WHERE id = ?3",
+        params![last_fetched_at, last_error, source_id],
+    )?;
+    Ok(())
+}
+
+pub fn update_source_config(
+    conn: &Connection,
+    source_id: &str,
+    enabled: bool,
+    refresh_interval_sec: i64,
+) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE sources SET enabled = ?1, refresh_interval_sec = ?2 WHERE id = ?3",
+        params![enabled as i64, refresh_interval_sec, source_id],
+    )?;
+    Ok(())
+}
+```
+
+- [ ] **Step 3: 跑测试 + Commit**
+
+```bash
+cargo test --test db_queries_test
+git add .
+git commit -m "feat(db): queries for news + sources with TDD
+
+M2 Task 2.7:
+- insert_items: INSERT OR IGNORE for dedup, return new rows count
+- get_news: order by published_at DESC, optional source filter
+- get_sources / update_source_status / update_source_config
+- 3 unit tests covering dedup, ordering, filter"
+```
+
+---
+
+### Task 2.8: Scheduler with backoff (TDD)
+
+**Files:**
+- Create: `src-tauri/src/scheduler.rs`
+- Create: `src-tauri/tests/scheduler_test.rs`
+- Modify: `src-tauri/src/lib.rs` — 启动调度器
+
+- [ ] **Step 1: 写测试（用 `tokio::time::pause` mock 时钟）**
+
+```rust
+// src-tauri/tests/scheduler_test.rs
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use news_widget_app_lib::providers::{NewsItem, ProviderError, SourceProvider};
+use news_widget_app_lib::scheduler::{schedule_one, BackoffState};
+
+struct CountingProvider {
+    count: Arc<AtomicUsize>,
+    fail_until: usize,  // 前 N 次返回 Err
+}
+
+#[async_trait]
+impl SourceProvider for CountingProvider {
+    fn id(&self) -> &'static str { "test" }
+    fn display_name(&self) -> &'static str { "Test" }
+    async fn fetch(&self, _: &serde_json::Value) -> Result<Vec<NewsItem>, ProviderError> {
+        let n = self.count.fetch_add(1, Ordering::SeqCst);
+        if n < self.fail_until {
+            Err(ProviderError::Timeout)
+        } else {
+            Ok(vec![])
+        }
+    }
+}
+
+#[tokio::test(flavor = "current_thread", start_paused = true)]
+async fn backoff_doubles_on_each_failure() {
+    let mut state = BackoffState::default();
+    assert_eq!(state.current(), Duration::from_secs(60));
+    state.fail();
+    assert_eq!(state.current(), Duration::from_secs(120));
+    state.fail();
+    assert_eq!(state.current(), Duration::from_secs(240));
+    state.success();
+    assert_eq!(state.current(), Duration::from_secs(60));
+}
+
+#[tokio::test(flavor = "current_thread", start_paused = true)]
+async fn backoff_caps_at_30_min() {
+    let mut state = BackoffState::default();
+    for _ in 0..20 { state.fail(); }
+    assert_eq!(state.current(), Duration::from_secs(1800));
+}
+```
+
+- [ ] **Step 2: 实现 `src-tauri/src/scheduler.rs`**
+
+```rust
+//! 定时调度器：每个 source 一个独立 task，失败用指数退避。
+//! Spec ref: section 6.3.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use chrono::Utc;
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::db::{queries, Db};
+use crate::providers::{registry, SourceProvider};
+
+#[derive(Debug, Clone)]
+pub struct BackoffState {
+    current: Duration,
+}
+
+impl Default for BackoffState {
+    fn default() -> Self { Self { current: Duration::from_secs(60) } }
+}
+
+impl BackoffState {
+    pub fn current(&self) -> Duration { self.current }
+    pub fn fail(&mut self) {
+        self.current = (self.current * 2).min(Duration::from_secs(1800));
+    }
+    pub fn success(&mut self) {
+        self.current = Duration::from_secs(60);
+    }
+}
+
+/// Spawn one source's loop. Owns a clone of AppHandle to emit events and access DB.
+pub async fn schedule_one(
+    app: AppHandle,
+    provider: Arc<dyn SourceProvider>,
+    config: serde_json::Value,
+    refresh_interval_sec: u64,
+) {
+    let mut backoff = BackoffState::default();
+    loop {
+        let id = provider.id();
+        let result = provider.fetch(&config).await;
+        match result {
+            Ok(items) => {
+                let inserted = {
+                    let db = app.state::<Db>();
+                    let conn = db.0.lock().unwrap();
+                    let n = queries::insert_items(&conn, id, &items_to_news(items)).unwrap_or(0);
+                    queries::update_source_status(&conn, id, Utc::now().timestamp(), None).ok();
+                    n
+                };
+                if inserted > 0 {
+                    let _ = app.emit("news_updated", id);
+                }
+                backoff.success();
+                tokio::time::sleep(Duration::from_secs(refresh_interval_sec)).await;
+            }
+            Err(e) => {
+                let msg = e.to_string();
+                tracing::warn!("source {} fetch failed: {}", id, msg);
+                {
+                    let db = app.state::<Db>();
+                    let conn = db.0.lock().unwrap();
+                    queries::update_source_status(&conn, id, Utc::now().timestamp(), Some(&msg)).ok();
+                }
+                let _ = app.emit("source_error", (id.to_string(), msg));
+                tokio::time::sleep(backoff.current()).await;
+                backoff.fail();
+            }
+        }
+    }
+}
+
+fn items_to_news(items: Vec<crate::providers::NewsItem>) -> Vec<crate::providers::NewsItem> {
+    items
+}
+
+/// Boot all enabled sources. Called once from setup hook.
+pub fn start_all(app: AppHandle) {
+    let db = app.state::<Db>();
+    let sources = {
+        let conn = db.0.lock().unwrap();
+        queries::get_sources(&conn).unwrap_or_default()
+    };
+    let registry = registry();
+
+    for src in sources {
+        if !src.enabled { continue; }
+        let Some(provider) = registry.get(src.id.as_str()).cloned() else { continue };
+        let config: serde_json::Value = serde_json::from_str(&src.config_json).unwrap_or_default();
+        let interval = src.refresh_interval_sec as u64;
+        let app_clone = app.clone();
+        tokio::spawn(async move {
+            schedule_one(app_clone, provider, config, interval).await;
+        });
+    }
+    tracing::info!("scheduler: spawned {} source loops", registry.len());
+}
+```
+
+把 `scheduler` 加到 `src-tauri/src/lib.rs`：
+
+```rust
+pub mod scheduler;
+```
+
+并在 setup hook 末尾调用：
+
+```rust
+scheduler::start_all(app.handle().clone());
+```
+
+- [ ] **Step 3: 跑测试 + dev 验证**
+
+```bash
+cargo test --test scheduler_test
+pnpm tauri dev
+# 等 30 秒后查 DB 应该有数据
+sqlite3 "$HOME/Library/Application Support/com.zhangapple.news-widget/news.sqlite" \
+  "SELECT source_id, COUNT(*) FROM news_items GROUP BY source_id;"
+```
+
+**Expected:** 至少 HN/arXiv 应该有 ≥ 5 条记录。其他源看 M0 验证情况。
+
+- [ ] **Step 4: Commit + tag M2**
+
+```bash
+git add .
+git commit -m "feat(scheduler): per-source loop with exponential backoff
+
+M2 Task 2.8: Final piece of the data pipeline.
+- BackoffState: 60s → 120s → ... cap at 30min
+- schedule_one: fetch → DB insert → emit 'news_updated' or 'source_error'
+- start_all: spawn one tokio task per enabled source
+- 2 unit tests for backoff invariants (paused tokio clock)"
+git tag m2-complete
+```
+
+---
+
+## M2 完成验收
+
+- [ ] 5 个 provider 都有单测且全绿（fixture 来自 M0 spike）
+- [ ] DB queries 测试覆盖去重 + 排序 + 过滤
+- [ ] Scheduler 退避测试覆盖
+- [ ] `pnpm tauri dev` 启动后 30 秒内，DB 有真实数据
+- [ ] 控制台见到 `news_updated` event 日志
+- [ ] git tag `m2-complete`
+
+**通过后**：M3 开始堆前端。
+
+
+# M2-后续 待展开
+
+> **占位**：M3 (前端基础) / M4 (动画 + 设置) / M5 (错误处理) / M6 (打包 + CI)。下一次 edit 追加。
