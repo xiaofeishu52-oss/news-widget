@@ -173,6 +173,16 @@ function AppSection({
           onChange={(v) => onChange({ ...draft, autostart: v })}
         />
       </label>
+      <button
+        onClick={() => {
+          // Fire-and-forget; failures here are non-actionable for the
+          // user (Finder is either reachable or it isn't).
+          void api.openLogDir();
+        }}
+        className="self-start mt-1 px-3 py-1 text-[11px] rounded-full border border-subtle text-text-secondary hover:bg-bg-surface-hover"
+      >
+        打开日志目录
+      </button>
     </div>
   );
 }

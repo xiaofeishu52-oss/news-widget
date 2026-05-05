@@ -1,5 +1,6 @@
 pub mod commands;
 pub mod db;
+pub mod logging;
 pub mod providers;
 pub mod scheduler;
 
@@ -10,7 +11,10 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    init_tracing();
+    // Keep the WorkerGuard alive for the whole process — dropping it
+    // would shut down the background log appender and lose the file
+    // sink. We deliberately bind to a non-`_` name; see logging.rs.
+    let _log_guard = logging::init();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -90,16 +94,10 @@ pub fn run() {
             commands::update_source,
             commands::refresh_all,
             commands::open_url,
+            commands::open_log_dir,
             commands::get_app_settings,
             commands::update_app_settings,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
-}
-
-fn init_tracing() {
-    use tracing_subscriber::{fmt, EnvFilter};
-    let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info,news_widget_app_lib=debug"));
-    let _ = fmt().with_env_filter(filter).try_init();
 }

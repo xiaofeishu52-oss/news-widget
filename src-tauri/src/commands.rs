@@ -132,6 +132,21 @@ pub fn open_url(app: AppHandle, url: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Reveal the log directory in Finder. Used by the SettingsPanel
+/// "打开日志目录" button so users can grab logs for bug reports without
+/// having to know the `~/Library/Logs/...` path.
+#[tauri::command]
+pub fn open_log_dir(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = crate::logging::log_dir();
+    // Re-create defensively in case the user nuked the folder between
+    // app boot and clicking the button.
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(dir.to_string_lossy().to_string(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
 pub struct AppSettings {
     /// One of: "top-left" | "top-right" | "bottom-left" | "bottom-right" | "top-center"

@@ -18,6 +18,8 @@ export const api = {
 
   openUrl: (url: string) => invoke<void>("open_url", { url }),
 
+  openLogDir: () => invoke<void>("open_log_dir"),
+
   getAppSettings: () => invoke<AppSettings>("get_app_settings"),
 
   updateAppSettings: (settings: AppSettings) =>
