@@ -36,13 +36,19 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["dmg", "app"],
+    "category": "Productivity",
+    "shortDescription": "AI news desktop widget",
+    "longDescription": "A floating macOS desktop widget that aggregates AI news from HackerNews, arXiv cs.AI, 36Kr, AIbase Daily, and ai-bot.cn.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    }
   }
 }
