@@ -5,11 +5,12 @@ import { TitleBar } from "./components/TitleBar";
 import { SourceTabs } from "./components/SourceTabs";
 import { NewsList } from "./components/NewsList";
 import { StatusBar } from "./components/StatusBar";
+import { SettingsPanel } from "./components/SettingsPanel";
 
 export default function App() {
   const loadNews = useStore((s) => s.loadNews);
   const loadSources = useStore((s) => s.loadSources);
-  const [, setShowSettings] = useState(false); // SettingsPanel lives in M4
+  const [showSettings, setShowSettings] = useState(false);
 
   useEffect(() => {
     void loadSources();
@@ -41,14 +42,17 @@ export default function App() {
   }, [loadNews, loadSources]);
 
   return (
-    <div className="h-full flex flex-col bg-bg-primary/60 backdrop-blur-3xl rounded-2xl border border-subtle overflow-hidden">
+    <div className="relative h-full flex flex-col bg-bg-primary/60 backdrop-blur-3xl rounded-2xl border border-subtle overflow-hidden">
       <TitleBar onSettings={() => setShowSettings(true)} />
       <SourceTabs />
       <div className="flex-1 min-h-0">
         <NewsList />
       </div>
       <StatusBar />
-      {/* SettingsPanel 在 M4 Task 4.3 加 */}
+      <SettingsPanel
+        open={showSettings}
+        onClose={() => setShowSettings(false)}
+      />
     </div>
   );
 }
