@@ -22,7 +22,10 @@ fn each_item_has_required_fields() {
         );
         assert!(!it.external_id.is_empty(), "item {i} external_id empty");
         // List page has no per-item timestamp — must be None per design.
-        assert!(it.published_at.is_none(), "item {i} should not have published_at");
+        assert!(
+            it.published_at.is_none(),
+            "item {i} should not have published_at"
+        );
     }
 }
 

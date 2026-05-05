@@ -20,8 +20,7 @@ use crate::providers::{NewsItem, ProviderError, SourceProvider};
 
 const URL: &str = "https://ai-bot.cn/daily-ai-news/";
 const URL_PREFIX: &str = "https://ai-bot.cn";
-const UA: &str =
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/120.0";
+const UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/120.0";
 const ITEM_CAP: usize = 50;
 
 pub struct AiBotCnSource {
@@ -37,6 +36,12 @@ impl AiBotCnSource {
                 .build()
                 .expect("reqwest client builds with default config"),
         }
+    }
+}
+
+impl Default for AiBotCnSource {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

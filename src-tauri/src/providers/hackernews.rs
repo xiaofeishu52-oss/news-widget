@@ -61,6 +61,12 @@ impl HackerNewsSource {
     }
 }
 
+impl Default for HackerNewsSource {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Pure parser: deserialize one item JSON → `NewsItem`.
 ///
 /// Returns `Err` if the JSON is not a story type or the required fields
@@ -80,9 +86,7 @@ pub fn parse_item(json: &str) -> Result<NewsItem, ProviderError> {
     let url = item
         .url
         .unwrap_or_else(|| format!("https://news.ycombinator.com/item?id={}", item.id));
-    let published_at = item
-        .time
-        .and_then(|t| Utc.timestamp_opt(t, 0).single());
+    let published_at = item.time.and_then(|t| Utc.timestamp_opt(t, 0).single());
     Ok(NewsItem {
         external_id: item.id.to_string(),
         title,

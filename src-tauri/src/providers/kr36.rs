@@ -36,6 +36,12 @@ impl Kr36Source {
     }
 }
 
+impl Default for Kr36Source {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Pure parser. Walks the SSR HTML for `div.information-flow-item` cards
 /// and pulls (external_id, title, url) from each. Fails closed when fewer
 /// than 3 cards are visible — that indicates a layout change rather than

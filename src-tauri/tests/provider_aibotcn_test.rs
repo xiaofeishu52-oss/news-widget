@@ -16,7 +16,11 @@ fn each_item_has_required_fields() {
     let items = parse_page(html).expect("parse");
     for (i, it) in items.iter().enumerate() {
         assert!(!it.title.is_empty(), "item {i} title empty");
-        assert!(it.url.starts_with("http"), "item {i} url not http: {}", it.url);
+        assert!(
+            it.url.starts_with("http"),
+            "item {i} url not http: {}",
+            it.url
+        );
         assert_eq!(it.external_id.len(), 16, "external_id must be 16 hex chars");
         assert!(
             it.external_id.chars().all(|c| c.is_ascii_hexdigit()),
@@ -46,10 +50,15 @@ fn parser_finds_chinese_titles_intact() {
     // though the parser itself is encoding-agnostic.
     let html = include_str!("fixtures/aibotcn_page.html");
     let items = parse_page(html).expect("parse");
-    let any_chinese = items
-        .iter()
-        .any(|it| it.title.chars().any(|c| ('\u{4E00}'..='\u{9FFF}').contains(&c)));
-    assert!(any_chinese, "no Chinese-character title found — encoding regression?");
+    let any_chinese = items.iter().any(|it| {
+        it.title
+            .chars()
+            .any(|c| ('\u{4E00}'..='\u{9FFF}').contains(&c))
+    });
+    assert!(
+        any_chinese,
+        "no Chinese-character title found — encoding regression?"
+    );
 }
 
 #[test]

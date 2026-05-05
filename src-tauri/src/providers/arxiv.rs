@@ -32,6 +32,12 @@ impl ArxivSource {
     }
 }
 
+impl Default for ArxivSource {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Pure parser. Streams the Atom feed and yields one `NewsItem` per
 /// `<entry>`. Tolerant of missing/blank fields — anything that fails to
 /// parse a published timestamp is reported as `published_at = None` so
@@ -101,8 +107,7 @@ pub fn parse_atom_feed(xml: &str) -> Result<Vec<NewsItem>, ProviderError> {
             Ok(Event::End(e)) => {
                 let name = String::from_utf8_lossy(e.name().as_ref()).to_string();
                 if name == "entry" && in_entry {
-                    let external_id =
-                        id.rsplit('/').next().unwrap_or(&id).trim().to_string();
+                    let external_id = id.rsplit('/').next().unwrap_or(&id).trim().to_string();
                     let published_at = published.parse::<DateTime<Utc>>().ok();
                     let url = if !pdf_link.is_empty() {
                         pdf_link.clone()

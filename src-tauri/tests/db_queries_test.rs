@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use uuid::Uuid;
 
 fn temp_db() -> (Db, PathBuf) {
-    let mut p = PathBuf::from(std::env::temp_dir());
+    let mut p = std::env::temp_dir();
     p.push(format!("nw-queries-{}.sqlite", Uuid::new_v4()));
     let db = Db::init(&p).expect("init");
     (db, p)
@@ -43,7 +43,10 @@ fn insert_items_dedupes_on_external_id() {
         item_with_published("a", "Duplicate", 1_700_000_002),
     ];
     let inserted = queries::insert_items(&conn, "hackernews", &items).unwrap();
-    assert_eq!(inserted, 2, "third row collides on (source_id, external_id)");
+    assert_eq!(
+        inserted, 2,
+        "third row collides on (source_id, external_id)"
+    );
 
     let count: i64 = conn
         .query_row(
@@ -99,7 +102,12 @@ fn get_news_orders_by_published_desc_with_fetched_fallback() {
     let got = queries::get_news(&conn, None, 10).unwrap();
     assert_eq!(got.len(), 3);
     // 'old' must be last because its published_at (2020) loses to fetched_at (now).
-    assert_eq!(got[2].title, "Old", "got order: {:?}", got.iter().map(|r| &r.title).collect::<Vec<_>>());
+    assert_eq!(
+        got[2].title,
+        "Old",
+        "got order: {:?}",
+        got.iter().map(|r| &r.title).collect::<Vec<_>>()
+    );
     drop(conn);
     drop(db);
     std::fs::remove_file(&path).ok();

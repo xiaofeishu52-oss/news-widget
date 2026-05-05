@@ -1,5 +1,6 @@
 pub mod db;
 pub mod providers;
+pub mod scheduler;
 
 #[cfg(target_os = "macos")]
 mod macos_window;
@@ -68,6 +69,10 @@ pub fn run() {
                     }
                 }
             }
+
+            // 3. Boot the per-source scheduler loops. Each enabled source
+            //    becomes one tokio task that fetches → upserts → emits.
+            scheduler::start_all(app.handle().clone());
 
             Ok(())
         })

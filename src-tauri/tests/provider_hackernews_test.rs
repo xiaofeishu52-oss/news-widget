@@ -10,8 +10,15 @@ fn parse_item_extracts_title_url_id_and_published() {
     let json = include_str!("fixtures/hackernews_item_sample.json");
     let item = parse_item(json).expect("fixture should parse cleanly");
     assert!(!item.title.is_empty(), "title must be non-empty");
-    assert!(item.url.starts_with("http"), "url must be http(s): {}", item.url);
-    assert!(!item.external_id.is_empty(), "external_id required for dedup");
+    assert!(
+        item.url.starts_with("http"),
+        "url must be http(s): {}",
+        item.url
+    );
+    assert!(
+        !item.external_id.is_empty(),
+        "external_id required for dedup"
+    );
     assert!(
         item.published_at.is_some(),
         "HN exposes per-item time; fixture should yield Some"
@@ -51,7 +58,14 @@ fn filter_ai_titles_keeps_only_relevant_indices() {
 #[test]
 fn filter_ai_titles_respects_word_boundary() {
     // Substrings containing "ai" must NOT match the bare AI keyword.
-    let titles = ["aircraft engineering", "ailment of the week", "the aim is high"];
+    let titles = [
+        "aircraft engineering",
+        "ailment of the week",
+        "the aim is high",
+    ];
     let kept = filter_ai_titles(titles.iter().copied());
-    assert!(kept.is_empty(), "word-boundary regex must reject substrings: {kept:?}");
+    assert!(
+        kept.is_empty(),
+        "word-boundary regex must reject substrings: {kept:?}"
+    );
 }

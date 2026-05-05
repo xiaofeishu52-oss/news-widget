@@ -15,10 +15,17 @@ fn each_item_has_required_fields() {
     let items = parse_page(html).expect("parse");
     for (i, it) in items.iter().enumerate() {
         assert!(!it.title.is_empty(), "item {i} title empty");
-        assert!(it.url.starts_with("http"), "item {i} url not http: {}", it.url);
+        assert!(
+            it.url.starts_with("http"),
+            "item {i} url not http: {}",
+            it.url
+        );
         assert!(!it.external_id.is_empty(), "item {i} external_id empty");
         // No per-item timestamp on the list page; UI falls back to fetched_at.
-        assert!(it.published_at.is_none(), "item {i} should not have published_at");
+        assert!(
+            it.published_at.is_none(),
+            "item {i} should not have published_at"
+        );
     }
 }
 

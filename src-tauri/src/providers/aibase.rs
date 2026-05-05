@@ -16,8 +16,7 @@ use crate::providers::{NewsItem, ProviderError, SourceProvider};
 
 const URL: &str = "https://news.aibase.com/daily";
 const URL_PREFIX: &str = "https://news.aibase.com";
-const UA: &str =
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/120.0";
+const UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/120.0";
 const ITEM_CAP: usize = 20;
 
 /// Selector candidates, ordered by M0 confidence: the anchor-based one is
@@ -43,6 +42,12 @@ impl AIbaseSource {
                 .build()
                 .expect("reqwest client builds with default config"),
         }
+    }
+}
+
+impl Default for AIbaseSource {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
