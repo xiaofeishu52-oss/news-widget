@@ -1,3 +1,5 @@
+pub mod db;
+
 #[cfg(target_os = "macos")]
 mod macos_window;
 
@@ -10,6 +12,18 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            // 1. Initialize SQLite at the platform's app-data dir.
+            let db_path = app
+                .path()
+                .app_data_dir()
+                .map_err(|e| format!("resolve app_data_dir: {e}"))?
+                .join("news.sqlite");
+            let database = db::Db::init(&db_path)
+                .map_err(|e| format!("init sqlite at {db_path:?}: {e}"))?;
+            tracing::info!(path = %db_path.display(), "sqlite initialized");
+            app.manage(database);
+
+            // 2. Position and style the main window.
             let window = app
                 .get_webview_window("main")
                 .ok_or("main window not found")?;
