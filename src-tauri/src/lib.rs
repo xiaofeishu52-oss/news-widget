@@ -1,3 +1,4 @@
+pub mod commands;
 pub mod db;
 pub mod providers;
 pub mod scheduler;
@@ -76,7 +77,13 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![])
+        .invoke_handler(tauri::generate_handler![
+            commands::get_news,
+            commands::get_sources,
+            commands::update_source,
+            commands::refresh_all,
+            commands::open_url,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
