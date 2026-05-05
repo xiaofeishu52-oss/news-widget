@@ -18,8 +18,8 @@ pub fn run() {
                 .app_data_dir()
                 .map_err(|e| format!("resolve app_data_dir: {e}"))?
                 .join("news.sqlite");
-            let database = db::Db::init(&db_path)
-                .map_err(|e| format!("init sqlite at {db_path:?}: {e}"))?;
+            let database =
+                db::Db::init(&db_path).map_err(|e| format!("init sqlite at {db_path:?}: {e}"))?;
             tracing::info!(path = %db_path.display(), "sqlite initialized");
             app.manage(database);
 
@@ -34,8 +34,7 @@ pub fn run() {
                     // Target ~1/6 of screen width, clamped to a reasonable range.
                     let target_w = (sw / 6.0).clamp(280.0, 480.0);
                     let target_h = (target_w * 1.4).clamp(320.0, 600.0);
-                    let _ = window
-                        .set_size(tauri::LogicalSize::new(target_w, target_h));
+                    let _ = window.set_size(tauri::LogicalSize::new(target_w, target_h));
                     // Default position: horizontally centered, pinned to the
                     // top of the visible frame with a 16pt margin.
                     // M4 will expose a setting to choose top-center / corners / custom.
@@ -77,7 +76,7 @@ pub fn run() {
 }
 
 fn init_tracing() {
-    use tracing_subscriber::{EnvFilter, fmt};
+    use tracing_subscriber::{fmt, EnvFilter};
     let filter = EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| EnvFilter::new("info,news_widget_app_lib=debug"));
     let _ = fmt().with_env_filter(filter).try_init();

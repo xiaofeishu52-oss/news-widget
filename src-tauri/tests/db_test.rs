@@ -99,7 +99,10 @@ fn news_items_unique_constraint_blocks_duplicates() {
          VALUES (?1, ?2, ?3, ?4, NULL, NULL, ?5)",
         rusqlite::params!["hackernews", "ext-1", "T2", "https://x2", 1_700_000_001_i64],
     );
-    assert!(dupe.is_err(), "UNIQUE(source_id, external_id) must reject duplicate");
+    assert!(
+        dupe.is_err(),
+        "UNIQUE(source_id, external_id) must reject duplicate"
+    );
 
     // But the same external_id under a different source is allowed.
     conn.execute(

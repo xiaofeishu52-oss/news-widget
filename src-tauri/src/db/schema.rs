@@ -49,11 +49,11 @@ CREATE TABLE IF NOT EXISTS settings (
 /// refresh intervals come from the M0 cheat sheet but live in
 /// `seed_defaults` so they can be tweaked without touching this list.
 pub const DEFAULT_SOURCES: &[(&str, &str, &str)] = &[
-    ("hackernews", "Hacker News",  "http"),
-    ("arxiv",      "arXiv cs.AI",  "http"),
-    ("kr36",       "36氪 AI",      "http"),
-    ("aibase",     "AIbase Daily", "http"),
-    ("aibotcn",    "AI 工具集",     "http"),
+    ("hackernews", "Hacker News", "http"),
+    ("arxiv", "arXiv cs.AI", "http"),
+    ("kr36", "36氪 AI", "http"),
+    ("aibase", "AIbase Daily", "http"),
+    ("aibotcn", "AI 工具集", "http"),
 ];
 
 /// Per-source default refresh interval in seconds. Values come from the M0
