@@ -24,6 +24,16 @@ const BACKOFF_INITIAL: Duration = Duration::from_secs(60);
 /// consecutive failures keeps a recovered source visible in < 30 min.
 const BACKOFF_MAX: Duration = Duration::from_secs(1800);
 
+/// Inner result of a write attempt — drives whether the loop logs
+/// success or backs off as if the source itself had failed. Lives in a
+/// dedicated enum so the `MutexGuard` can be dropped at the end of the
+/// match block (it is not `Send`, so it cannot live across the
+/// post-write `.await`).
+enum DbOutcome {
+    Wrote(usize),
+    Poisoned,
+}
+
 /// Mutable backoff state owned by a single source loop.
 #[derive(Debug, Clone)]
 pub struct BackoffState {
@@ -95,27 +105,77 @@ pub async fn schedule_one(
         let now = Utc::now().timestamp();
         match result {
             Ok(items) => {
-                let inserted = {
+                // A poisoned mutex means a previous holder panicked
+                // while it held the guard. Don't unwind the loop —
+                // back off briefly and try again next tick. The lock
+                // guard is scoped to its own block so it is dropped
+                // before any `.await` (MutexGuard is not Send).
+                let db_outcome: DbOutcome = {
                     let db = app.state::<Db>();
-                    let conn = db.0.lock().unwrap();
-                    let n = queries::insert_items(&conn, id, &items).unwrap_or(0);
-                    let _ = queries::update_source_status(&conn, id, now, None);
-                    n
+                    let lock = db.0.lock();
+                    match lock {
+                        Ok(conn) => {
+                            let n = queries::insert_items(&conn, id, &items).unwrap_or_else(|e| {
+                                tracing::warn!(source = id, error = %e, "insert_items failed");
+                                0
+                            });
+                            if let Err(e) = queries::update_source_status(&conn, id, now, None) {
+                                tracing::warn!(
+                                    source = id,
+                                    error = %e,
+                                    "update_source_status failed",
+                                );
+                            }
+                            DbOutcome::Wrote(n)
+                        }
+                        Err(e) => {
+                            tracing::error!(source = id, error = %e, "db mutex poisoned");
+                            DbOutcome::Poisoned
+                        }
+                    }
                 };
-                tracing::info!(source = id, fetched = items.len(), inserted, "fetch ok");
-                if inserted > 0 {
-                    let _ = app.emit("news_updated", id);
+                match db_outcome {
+                    DbOutcome::Wrote(inserted) => {
+                        tracing::info!(source = id, fetched = items.len(), inserted, "fetch ok");
+                        if inserted > 0 {
+                            let _ = app.emit("news_updated", id);
+                        }
+                        backoff.success();
+                        tokio::time::sleep(Duration::from_secs(refresh_interval_sec)).await;
+                    }
+                    DbOutcome::Poisoned => {
+                        backoff.fail();
+                        tokio::time::sleep(backoff.current()).await;
+                        continue;
+                    }
                 }
-                backoff.success();
-                tokio::time::sleep(Duration::from_secs(refresh_interval_sec)).await;
             }
             Err(e) => {
                 let msg = e.to_string();
                 tracing::warn!(source = id, error = %msg, "fetch failed");
                 {
                     let db = app.state::<Db>();
-                    let conn = db.0.lock().unwrap();
-                    let _ = queries::update_source_status(&conn, id, now, Some(&msg));
+                    let lock = db.0.lock();
+                    match lock {
+                        Ok(conn) => {
+                            if let Err(e) =
+                                queries::update_source_status(&conn, id, now, Some(&msg))
+                            {
+                                tracing::warn!(
+                                    source = id,
+                                    error = %e,
+                                    "update_source_status (error path) failed"
+                                );
+                            }
+                        }
+                        Err(e) => {
+                            tracing::error!(
+                                source = id,
+                                error = %e,
+                                "db mutex poisoned while recording fetch error"
+                            );
+                        }
+                    }
                 }
                 let _ = app.emit("source_error", (id.to_string(), msg));
                 let wait = backoff.current();
@@ -132,8 +192,17 @@ pub async fn schedule_one(
 pub fn start_all(app: AppHandle) {
     let sources = {
         let db = app.state::<Db>();
-        let conn = db.0.lock().unwrap();
-        queries::get_sources(&conn).unwrap_or_default()
+        let lock = db.0.lock();
+        match lock {
+            Ok(conn) => queries::get_sources(&conn).unwrap_or_else(|e| {
+                tracing::error!(error = %e, "get_sources failed at boot; running with empty list");
+                Vec::new()
+            }),
+            Err(e) => {
+                tracing::error!(error = %e, "db mutex poisoned at boot; scheduler will not start any loops");
+                Vec::new()
+            }
+        }
     };
     let registry = registry();
 
