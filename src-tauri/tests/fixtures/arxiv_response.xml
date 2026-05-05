@@ -1,0 +1,744 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/vLCmJh+cSjpRTe+CD7vJBA8w+qc</id>
+  <title>arXiv Query: search_query=cat:cs.AI&amp;id_list=&amp;start=0&amp;max_results=20</title>
+  <updated>2026-05-04T11:46:09Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=cat:cs.AI&amp;start=0&amp;max_results=20&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>20</opensearch:itemsPerPage>
+  <opensearch:totalResults>175078</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00814v1</id>
+    <title>Persistent Visual Memory: Sustaining Perception for Deep Generation in LVLMs</title>
+    <updated>2026-05-01T17:54:37Z</updated>
+    <link href="https://arxiv.org/abs/2605.00814v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00814v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>While autoregressive Large Vision-Language Models (LVLMs) demonstrate remarkable proficiency in multimodal tasks, they face a "Visual Signal Dilution" phenomenon, where the accumulation of textual history expands the attention partition function, causing visual attention to decay inversely with generated sequence length. To counteract this, we propose Persistent Visual Memory (PVM), a lightweight learnable module designed to ensure sustained, on-demand visual perception. Integrated as a parallel branch alongside the Feed-Forward Network (FFN) in LVLMs, PVM establishes a distance-agnostic retrieval pathway that directly provides visual embeddings for precise visual perception, thereby structurally mitigating the signal suppression inherent to deep generation. Extensive experiments on Qwen3-VL models demonstrate that PVM brings notable improvements with negligible parameter overhead, delivering consistent average accuracy gains across both 4B and 8B scales, particularly in complex reasoning tasks that demand persistent visual perception. Furthermore, in-depth analysis reveals that PVM can resist length-induced signal decay and accelerate internal prediction convergence.</summary>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T17:54:37Z</published>
+    <arxiv:primary_category term="cs.CV"/>
+    <author>
+      <name>Siyuan Huang</name>
+    </author>
+    <author>
+      <name>Xiaoye Qu</name>
+    </author>
+    <author>
+      <name>Yafu Li</name>
+    </author>
+    <author>
+      <name>Tong Zhu</name>
+    </author>
+    <author>
+      <name>Zefeng He</name>
+    </author>
+    <author>
+      <name>Muxin Fu</name>
+    </author>
+    <author>
+      <name>Daizong Liu</name>
+    </author>
+    <author>
+      <name>Wei-Long Zheng</name>
+    </author>
+    <author>
+      <name>Yu Cheng</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00803v1</id>
+    <title>Can Coding Agents Reproduce Findings in Computational Materials Science?</title>
+    <updated>2026-05-01T17:42:12Z</updated>
+    <link href="https://arxiv.org/abs/2605.00803v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00803v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Large language models are increasingly deployed as autonomous coding agents and have achieved remarkably strong performance on software engineering benchmarks. However, it is unclear whether such success transfers to computational scientific workflows, where tasks require not only strong coding ability, but also the ability to navigate complex, domain-specific procedures and to interpret results in the context of scientific claims. To address this question, we present AutoMat, a benchmark for evaluating LLM-based agents' ability to reproduce claims from computational materials science. AutoMat poses three interrelated challenges: recovering underspecified computational procedures, navigating specialized toolchains, and determining whether the resulting evidence supports a claim. By working closely with subject matter experts, we curate a set of claims from real materials science papers to test whether coding agents can recover and execute the end-to-end workflow needed to support (or undermine) such claims. We then evaluate multiple representative coding agent settings across several foundation models. Our results show that current LLM-based agents obtain low overall success rates on AutoMat, with the best-performing setting achieving a success rate of only 54.1%. Error analysis further reveals that agents perform worst when workflows must be reconstructed from paper text alone and that they fail primarily due to incomplete procedures, methodological deviations, and execution fragility. Taken together, these findings position AutoMat as both a benchmark for computational scientific reproducibility and a tool for diagnosing the current limitations of agentic systems in AI-for-science settings.</summary>
+    <category term="cs.SE" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T17:42:12Z</published>
+    <arxiv:primary_category term="cs.SE"/>
+    <author>
+      <name>Ziyang Huang</name>
+    </author>
+    <author>
+      <name>Yi Cao</name>
+    </author>
+    <author>
+      <name>Ali K. Shargh</name>
+    </author>
+    <author>
+      <name>Jing Luo</name>
+    </author>
+    <author>
+      <name>Ruidong Mei</name>
+    </author>
+    <author>
+      <name>Mohd Zaki</name>
+    </author>
+    <author>
+      <name>Zhan Liu</name>
+    </author>
+    <author>
+      <name>Wyatt Bunstine</name>
+    </author>
+    <author>
+      <name>William Jurayj</name>
+    </author>
+    <author>
+      <name>Somdatta Goswami</name>
+    </author>
+    <author>
+      <name>Tyrel McQueen</name>
+    </author>
+    <author>
+      <name>Michael Shields</name>
+    </author>
+    <author>
+      <name>Jaafar El-Awady</name>
+    </author>
+    <author>
+      <name>Paulette Clancy</name>
+    </author>
+    <author>
+      <name>Benjamin Van Durme</name>
+    </author>
+    <author>
+      <name>Nicholas Andrews</name>
+    </author>
+    <author>
+      <name>William Walden</name>
+    </author>
+    <author>
+      <name>Daniel Khashabi</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00796v1</id>
+    <title>When RAG Chatbots Expose Their Backend: An Anonymized Case Study of Privacy and Security Risks in Patient-Facing Medical AI</title>
+    <updated>2026-05-01T17:29:09Z</updated>
+    <link href="https://arxiv.org/abs/2605.00796v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00796v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Background: Patient-facing medical chatbots based on retrieval-augmented generation (RAG) are increasingly promoted to deliver accessible, grounded health information. AI-assisted development lowers the barrier to building them, but they still demand rigorous security, privacy, and governance controls. Objective: To report an anonymized, non-destructive security assessment of a publicly accessible patient-facing medical RAG chatbot and identify governance lessons for safe deployment of generative AI in health. Methods: We used a two-stage strategy. First, Claude Opus 4.6 supported exploratory prompt-based testing and structured vulnerability hypotheses. Second, candidate findings were manually verified using Chrome Developer Tools, inspecting browser-visible network traffic, payloads, API schemas, configuration objects, and stored interaction data. Results: The LLM-assisted phase identified a critical vulnerability: sensitive system and RAG configuration appeared exposed through client-server communication rather than restricted server-side. Manual verification confirmed that ordinary browser inspection allowed collection of the system prompt, model and embedding configuration, retrieval parameters, backend endpoints, API schema, document and chunk metadata, knowledge-base content, and the 1,000 most recent patient-chatbot conversations. The deployment also contradicted its privacy assurances: full conversation records, including health-related queries, were retrievable without authentication. Conclusions: Serious privacy and security failures in patient-facing RAG chatbots can be identified with standard browser tools, without specialist skills or authentication; independent review should be a prerequisite for deployment. Commercial LLMs accelerated this assessment, including under a false developer persona; assistance available to auditors is equally available to adversaries.</summary>
+    <category term="cs.CR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T17:29:09Z</published>
+    <arxiv:primary_category term="cs.CR"/>
+    <author>
+      <name>Alfredo Madrid-García</name>
+    </author>
+    <author>
+      <name>Miguel Rujas</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00793v1</id>
+    <title>Unsupervised Denoising of Real Clinical Low Dose Liver CT with Perceptual Attention Networks</title>
+    <updated>2026-05-01T17:19:15Z</updated>
+    <link href="https://arxiv.org/abs/2605.00793v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00793v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>With the development of deep learning, medical image processing has been widely used to assist clinical research. This paper focuses on the denoising problem of low-dose computed tomography using deep learning. Although low-dose computed tomography reduces radiation exposure to patients, it also introduces more noise, which may interfere with visual interpretation by physicians and affect diagnostic results. To address this problem, inspired by Cycle-GAN for unsupervised learning, this paper proposes an end-to-end unsupervised low-dose computed tomography denoising framework. The proposed framework combines a U-Net structure for multi-scale feature extraction, an attention mechanism for feature fusion, and a residual network for feature transformation. It also introduces perceptual loss to improve the network for the characteristics of medical images. In addition, we construct a real low-dose computed tomography dataset and design a large number of comparative experiments to validate the proposed method, using both image-based evaluation metrics and medical evaluation criteria. Compared with classical methods, the main advantage of this paper is that it addresses the limitation that real clinical data cannot be directly used for supervised learning, while still achieving excellent performance. The experimental results are also professionally evaluated by imaging physicians and meet clinical needs.</summary>
+    <category term="eess.IV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T17:19:15Z</published>
+    <arxiv:comment>8 pages, 10 figures, 5 tables</arxiv:comment>
+    <arxiv:primary_category term="eess.IV"/>
+    <author>
+      <name>Jingxi Pu</name>
+    </author>
+    <author>
+      <name>Tonghua Liu</name>
+    </author>
+    <author>
+      <name>Zhilin Guan</name>
+    </author>
+    <author>
+      <name>Siqiao Li</name>
+    </author>
+    <author>
+      <name>Yang Ming</name>
+    </author>
+    <author>
+      <name>Zheng Cong</name>
+    </author>
+    <author>
+      <name>Wei Zhang</name>
+    </author>
+    <author>
+      <name>Fangwei Li</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00789v1</id>
+    <title>Make Your LVLM KV Cache More Lightweight</title>
+    <updated>2026-05-01T17:11:39Z</updated>
+    <link href="https://arxiv.org/abs/2605.00789v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00789v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Key-Value (KV) cache has become a de facto component of modern Large Vision-Language Models (LVLMs) for inference. While it enhances decoding efficiency in Large Language Models (LLMs), its direct adoption in LVLMs introduces substantial GPU memory overhead due to the large number of vision tokens processed during the prefill stage. To tackle this problem, we propose LightKV, a novel approach that reduces KV cache size by exploiting the redundancy among vision-token embeddings. Guided by text prompts, LightKV employs cross-modality message passing to aggregate informative messages across vision tokens and progressively compress them during prefill. This prompt-aware guidance distinguishes our method from prior vision-only compression strategies. We evaluate LightKV on eight open-source LVLMs across eight public benchmark datasets, e.g., MME and SeedBench. Experimental results demonstrate that with only 55% of the original vision tokens, LightKV (a) halves the vision-token KV cache size, (b) reduces computation by up to 40%, and (c) preserves general-purpose performance while significantly outperforming existing baselines.</summary>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T17:11:39Z</published>
+    <arxiv:comment>Accepted to Transactions on Machine Learning Research (TMLR), 2026</arxiv:comment>
+    <arxiv:primary_category term="cs.CV"/>
+    <author>
+      <name>Xihao Chen</name>
+    </author>
+    <author>
+      <name>Yangyang Guo</name>
+    </author>
+    <author>
+      <name>Roger Zimmermann</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00782v1</id>
+    <title>GeoContra: From Fluent GIS Code to Verifiable Spatial Analysis with Geography-Grounded Repair</title>
+    <updated>2026-05-01T16:58:24Z</updated>
+    <link href="https://arxiv.org/abs/2605.00782v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00782v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Reliable spatial analysis in GIScience requires preserving coordinate semantics, topology, units, and geographic plausibility. Current LLM-based GIS systems generate fluent scripts but rarely enforce these geographic rules at scale. We present GeoContra, a verification and repair framework for LLM-driven Python GIS workflows. It represents each task as an executable geospatial contract-including natural-language questions, schemas, CRS metadata, expected outputs, spatial predicates, topology, metrics, required operations, and forbidden shortcuts. Generated programs undergo static rule inspection, runtime validation, and semantic verification, with violations fed back into a bounded repair loop. Evaluated on 7,079 real geospatial tasks across 15 Boston-area zones, 9 task families, and 11 open-source models (600 runs each), GeoContra improves spatial correctness on closed models from 47.6% to 77.5% for DeepSeek-V4 and from 57.7% to 81.5% for Kimi-K2.5. Across 11 open models, average correctness rises by 26.6%. GeoContra turns fluent code production into verifiable spatial analysis, catching negative travel times, CRS/field-schema violations, missing predicates, and brittle output casts that otherwise yield executable but geographically invalid results.</summary>
+    <category term="cs.SE" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T16:58:24Z</published>
+    <arxiv:primary_category term="cs.SE"/>
+    <author>
+      <name>Yinhao Xiao</name>
+    </author>
+    <author>
+      <name>Rongbo Xiao</name>
+    </author>
+    <author>
+      <name>Yihan Zhang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00776v1</id>
+    <title>Directed Social Regard: Surfacing Targeted Advocacy, Opposition, Aid, Harms, and Victimization in Online Media</title>
+    <updated>2026-05-01T16:45:31Z</updated>
+    <link href="https://arxiv.org/abs/2605.00776v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00776v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The language in online platforms, influence operations, and political rhetoric frequently directs a mix of pro-social sentiment (e.g., advocacy, helpfulness, compassion) and anti-social sentiment (e.g., threats, opposition, blame) at different topics, all in the same message. While many natural language processing (NLP) tools classify or score a text's overall sentiment as positive, neutral, or negative, these tools cannot report that positive and negative sentiments coexist, and they cannot report the target of those sentiments. This paper presents the Directed Social Regard (DSR) approach to multi-dimensional, multi-valence sentiment analysis, comprised of a pair of transformer-based models that (1) detects span-level targets of sentiment in a message and then (2) scores all spans within the message context along three (-1, 1) axes of regard that are motivated by social science theories of moral disengagement and moral framing. We present a data collection and annotation strategy for DSR dataset construction, a transformer-based architecture for span-level scoring, and a validation study with promising results. We apply the validated DSR model on six third-party datasets of online media and report meaningful correlations between DSR outputs and the labels and topics in these pre-existing social science datasets.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T16:45:31Z</published>
+    <arxiv:comment>32 pages, 12 figures, 7 tables</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Scott Friedman</name>
+    </author>
+    <author>
+      <name>Ruta Wheelock</name>
+    </author>
+    <author>
+      <name>Sonja Schmer-Galunder</name>
+    </author>
+    <author>
+      <name>Drisana Iverson</name>
+    </author>
+    <author>
+      <name>Jake Vasilakes</name>
+    </author>
+    <author>
+      <name>Joan Zheng</name>
+    </author>
+    <author>
+      <name>Jeffrey Rye</name>
+    </author>
+    <author>
+      <name>Vasanth Sarathy</name>
+    </author>
+    <author>
+      <name>Christopher Miller</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00762v1</id>
+    <title>Meritocratic Fairness in Budgeted Combinatorial Multi-armed Bandits via Shapley Values</title>
+    <updated>2026-05-01T16:20:43Z</updated>
+    <link href="https://arxiv.org/abs/2605.00762v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00762v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We propose a new framework for meritocratic fairness in budgeted combinatorial multi-armed bandits with full-bandit feedback (BCMAB-FBF). Unlike semi-bandit feedback, the contribution of individual arms is not received in full-bandit feedback, making the setting significantly more challenging. To compute arm contributions in BCMAB-FBF, we first extend the Shapley value, a classical solution concept from cooperative game theory, to the $K$-Shapley value, which captures the marginal contribution of an agent restricted to a set of size at most $K$. We show that $K$-Shapley value is a unique solution concept that satisfies Symmetry, Linearity, Null player, and efficiency properties. We next propose K-SVFair-FBF, a fairness-aware bandit algorithm that adaptively estimates $K$-Shapley value with unknown valuation function. Unlike standard bandit literature on full bandit feedback, K-SVFair-FBF not only learns the valuation function under full feedback setting but also mitigates the noise arising from Monte Carlo approximations. Theoretically, we prove that K-SVFair-FBF achieves $O(T^{3/4})$ regret bound on fairness regret. Through experiments on federated learning and social influence maximization datasets, we demonstrate that our approach achieves fairness and performs more effectively than existing baselines.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.MA" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T16:20:43Z</published>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Shradha Sharma</name>
+    </author>
+    <author>
+      <name>Swapnil Dhamal</name>
+    </author>
+    <author>
+      <name>Shweta Jain</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00742v1</id>
+    <title>Position: agentic AI orchestration should be Bayes-consistent</title>
+    <updated>2026-05-01T15:43:43Z</updated>
+    <link href="https://arxiv.org/abs/2605.00742v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00742v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>LLMs excel at predictive tasks and complex reasoning tasks, but many high-value deployments rely on decisions under uncertainty, for example, which tool to call, which expert to consult, or how many resources to invest. While the usefulness and feasibility of Bayesian approaches remain unclear for LLM inference, this position paper argues that the control layer of an agentic AI system (that orchestrates LLMs and tools) is a clear case where Bayesian principles should shine. Bayesian decision theory provides a framework for agentic systems that can help to maintain beliefs over task-relevant latent quantities, to update these beliefs from observed agentic and human-AI interactions, and to choose actions. Making LLMs themselves explicitly Bayesian belief-updating engines remains computationally intensive and conceptually nontrivial as a general modeling target. In contrast, this paper argues that coherent decision-making requires Bayesian principles at the orchestration level of the agentic system, not necessarily the LLM agent parameters. This paper articulates practical properties for Bayesian control that fit modern agentic AI systems and human-AI collaboration, and provides concrete examples and design patterns to illustrate how calibrated beliefs and utility-aware policies can improve agentic AI orchestration.</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="stat.ML" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T15:43:43Z</published>
+    <arxiv:comment>Accepted for publication at ICML 2026</arxiv:comment>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Theodore Papamarkou</name>
+    </author>
+    <author>
+      <name>Pierre Alquier</name>
+    </author>
+    <author>
+      <name>Matthias Bauer</name>
+    </author>
+    <author>
+      <name>Wray Buntine</name>
+    </author>
+    <author>
+      <name>Andrew Davison</name>
+    </author>
+    <author>
+      <name>Gintare Karolina Dziugaite</name>
+    </author>
+    <author>
+      <name>Maurizio Filippone</name>
+    </author>
+    <author>
+      <name>Andrew Y. K. Foong</name>
+    </author>
+    <author>
+      <name>Vincent Fortuin</name>
+    </author>
+    <author>
+      <name>Dimitris Fouskakis</name>
+    </author>
+    <author>
+      <name>Jes Frellsen</name>
+    </author>
+    <author>
+      <name>Eyke Hüllermeier</name>
+    </author>
+    <author>
+      <name>Theofanis Karaletsos</name>
+    </author>
+    <author>
+      <name>Mohammad Emtiyaz Khan</name>
+    </author>
+    <author>
+      <name>Nikita Kotelevskii</name>
+    </author>
+    <author>
+      <name>Salem Lahlou</name>
+    </author>
+    <author>
+      <name>Yingzhen Li</name>
+    </author>
+    <author>
+      <name>Fang Liu</name>
+    </author>
+    <author>
+      <name>Clare Lyle</name>
+    </author>
+    <author>
+      <name>Thomas Möllenhoff</name>
+    </author>
+    <author>
+      <name>Konstantina Palla</name>
+    </author>
+    <author>
+      <name>Maxim Panov</name>
+    </author>
+    <author>
+      <name>Yusuf Sale</name>
+    </author>
+    <author>
+      <name>Kajetan Schweighofer</name>
+    </author>
+    <author>
+      <name>Artem Shelmanov</name>
+    </author>
+    <author>
+      <name>Siddharth Swaroop</name>
+    </author>
+    <author>
+      <name>Martin Trapp</name>
+    </author>
+    <author>
+      <name>Willem Waegeman</name>
+    </author>
+    <author>
+      <name>Andrew Gordon Wilson</name>
+    </author>
+    <author>
+      <name>Alexey Zaytsev</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00737v1</id>
+    <title>To Call or Not to Call: A Framework to Assess and Optimize LLM Tool Calling</title>
+    <updated>2026-05-01T15:38:13Z</updated>
+    <link href="https://arxiv.org/abs/2605.00737v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00737v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Agentic AI architectures augment LLMs with external tools, unlocking strong capabilities. However, tool use is not always beneficial; some calls may be redundant or even harmful. Effective tool use, therefore, hinges on a core LLM decision: whether to call or not call a tool, when performing a task. This decision is particularly challenging for web search tools, where the benefits of external information depend on the model's internal knowledge and its ability to integrate potentially noisy tool responses. We introduce a principled framework inspired by decision-making theory to evaluate web search tool-use decisions along three key factors: necessity, utility, and affordability. Our analysis combines two complementary lenses: a normative perspective that infers true need and utility from an optimal allocation of tool calls, and a descriptive perspective that infers the model's self-perceived need and utility from their observed behaviors. We find that models' perceived need and utility of tool calls are often misaligned with their true need and utility. Building on this framework, we train lightweight estimators of need and utility based on models' hidden states. Our estimators enable simple controllers that can improve decision quality and lead to stronger task performance than the self-perceived set up across three tasks and six models.</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T15:38:13Z</published>
+    <arxiv:comment>Preprint, under review</arxiv:comment>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Qinyuan Wu</name>
+    </author>
+    <author>
+      <name>Soumi Das</name>
+    </author>
+    <author>
+      <name>Mahsa Amani</name>
+    </author>
+    <author>
+      <name>Arijit Nag</name>
+    </author>
+    <author>
+      <name>Seungeon Lee</name>
+    </author>
+    <author>
+      <name>Krishna P. Gummadi</name>
+    </author>
+    <author>
+      <name>Abhilasha Ravichander</name>
+    </author>
+    <author>
+      <name>Muhammad Bilal Zafar</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00733v1</id>
+    <title>EASE: Federated Multimodal Unlearning via Entanglement-Aware Anchor Closure</title>
+    <updated>2026-05-01T15:33:38Z</updated>
+    <link href="https://arxiv.org/abs/2605.00733v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00733v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Federated Multimodal Learning (FML) trains multimodal models across decentralized clients while keeping their image-text pairs private. However, joint embedding training entangles forgotten knowledge across both modalities and client gradient subspaces, hindering federated unlearning. Previous federated unlearning approaches neither sever the cross-modal reconstruction channel mediated by bilinear coupling nor separate forget-exclusive update directions from those shared with retained clients. We identify an Anchor Principle for federated multimodal contrastive unlearning: forgotten alignments persist through three residual anchors arising from bilinear cross-modal coupling, principal-angle subspace entanglement, and continued federated updates. At the modality level, we show that bilateral displacement of both visual and language branches closes the cross-modal reconstruction channel. Correspondingly, our method addresses subspace entanglement through Cosine--Sine decomposition of client-update subspaces, isolating forget-exclusive directions from retain support. Moreover, we propose a direction-selective Forget Lock that bounds residual drift across rounds. Combining these strategies, we present EASE, an Entanglement-Aware Subspace Excision framework that closes all three anchor channels under a unified design. EASE demonstrates consistent superiority across multiple datasets and unlearning scenarios, for instance, matching the retrain reference to within 0.2 and 4.2 R@1 points on the forget and retain sides under client unlearning on Flickr30K with CLIP-B/32.</summary>
+    <category term="cs.NI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.MM" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T15:33:38Z</published>
+    <arxiv:primary_category term="cs.NI"/>
+    <author>
+      <name>Zihao Ding</name>
+    </author>
+    <author>
+      <name>Beining Wu</name>
+    </author>
+    <author>
+      <name>Jun Huang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00731v1</id>
+    <title>Empowering Heterogeneous Graph Foundation Models via Decoupled Relation Alignment</title>
+    <updated>2026-05-01T15:31:36Z</updated>
+    <link href="https://arxiv.org/abs/2605.00731v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00731v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>While Graph Foundation Models (GFMs) have achieved remarkable success in homogeneous graphs, extending them to multi-domain heterogeneous graphs (MDHGs) remains a formidable challenge due to cross-type feature shifts and intra-domain relation gaps. Existing global feature alignment methods (PCA or SVD) enforce a shared feature space blindly, which distorts type-specific semantics and disrupts original topologies, inevitably leading to "Type Collapse" and "Relation Confusion". To address these fundamental limitations, we propose Decoupled relation Subspace Alignment (DRSA), a novel, plug-and-play relation-driven alignment framework. DRSA fundamentally shifts the paradigm by decoupling feature semantics from relation structures. Specifically, it introduces a dual-relation subspace projection mechanism to coordinate cross-type interactions within a shared low-rank relation subspace explicitly. Furthermore, a feature-structure decoupled representation is designed to decompose aligned features into a semantic projection component and a structural residual term, adaptively absorbing intra-domain variations. Optimized via a stable alternating minimization strategy based on Block Coordinate Descent, DRSA constructs a well-calibrated, structure-aware latent space. Extensive experiments on multiple real-world benchmark datasets demonstrate that DRSA can be seamlessly integrated as a universal preprocessing module, significantly and consistently enhancing the cross-domain and few-shot knowledge transfer capabilities of state-of-the-art GFMs. The code is available at: https://github.com/zhengziyu77/DSRA.</summary>
+    <category term="cs.SI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T15:31:36Z</published>
+    <arxiv:primary_category term="cs.SI"/>
+    <author>
+      <name>Ziyu Zheng</name>
+    </author>
+    <author>
+      <name>Yaming Yang</name>
+    </author>
+    <author>
+      <name>Zhe Wang</name>
+    </author>
+    <author>
+      <name>Ziyu Guan</name>
+    </author>
+    <author>
+      <name>Wei Zhao</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00721v1</id>
+    <title>Towards Improving Speaker Distance Estimation through Generative Impulse Response Augmentation</title>
+    <updated>2026-05-01T15:08:42Z</updated>
+    <link href="https://arxiv.org/abs/2605.00721v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00721v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The Room Acoustics and Speaker Distance Estimation (SDE) Challenge at ICASSP 2025 explores the effectiveness of augmented room impulse response (RIR) data for improving SDE model performance. This challenge at GenDARA involves generating RIRs to supplement sparse datasets and fine-tuning SDE models with the augmented data. We employ the open-source fast diffuse room impulse response generator (FastRIR) conditioned only on speaker and listener locations. We design a quality filter to ensure generated RIR alignment with challenge RIRs, and hyperparameter optimization is employed for model fine-tuning. Our approach reduces the mean absolute error (MAE) of the five positions from 1.66m to 0.6m for GWA rooms and from 2.18m to 0.69m for Treble rooms, with results demonstrating that the augmentation approach significantly improves estimation accuracy, particularly at medium to long distances.</summary>
+    <category term="cs.SD" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="eess.AS" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="eess.SP" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T15:08:42Z</published>
+    <arxiv:comment>Accepted to Generative Data Augmentation for Real-World Signal Processing Applications (GenDA 2025). An ICASSP 2025 Satellite Workshop and IEEE Data Science and Learning Workshop: Room Acoustics and Speaker Distance Estimation Challenge</arxiv:comment>
+    <arxiv:primary_category term="cs.SD"/>
+    <arxiv:journal_ref>Generative Data Augmentation for Real-World Signal Processing Applications (GenDA 2025). An ICASSP 2025 Satellite Workshop and IEEE Data Science and Learning Workshop</arxiv:journal_ref>
+    <author>
+      <name>Anton Ratnarajah</name>
+    </author>
+    <author>
+      <name>Mehmet Ergezer</name>
+    </author>
+    <author>
+      <name>Arun Nair</name>
+    </author>
+    <author>
+      <name>Mrudula Athi</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00667v1</id>
+    <title>Augmented Lagrangian Multiplier Network for State-wise Safety in Reinforcement Learning</title>
+    <updated>2026-05-01T13:46:30Z</updated>
+    <link href="https://arxiv.org/abs/2605.00667v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00667v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Safety is a primary challenge in real-world reinforcement learning (RL). Formulating safety requirements as state-wise constraints has become a prominent paradigm. Handling state-wise constraints with the Lagrangian method requires a distinct multiplier for every state, necessitating neural networks to approximate them as a multiplier network. However, applying standard dual gradient ascent to multiplier networks induces severe training oscillations. This is because the inherent instability of dual ascent is exacerbated by network generalization -- local overshoots and delayed updates propagate to adjacent states, further amplifying policy fluctuations. Existing stabilization techniques are designed for scalar multipliers, which are inadequate for state-dependent multiplier networks. To address this challenge, we propose an augmented Lagrangian multiplier network (ALaM) framework for stable learning of state-wise multipliers. ALaM consists of two key components. First, a quadratic penalty is introduced into the augmented Lagrangian to compensate for delayed multiplier updates and establish the local convexity near the optimum, thereby mitigating policy oscillations. Second, the multiplier network is trained via supervised regression toward a dual target, which stabilizes training and promotes convergence. Theoretically, we show that ALaM guarantees multiplier convergence and thus recovers the optimal policy of the constrained problem. Building on this framework, we integrate soft actor-critic (SAC) with ALaM to develop the SAC-ALaM algorithm. Experiments demonstrate that SAC-ALaM outperforms state-of-the-art safe RL baselines in both safety and return, while also stabilizing training dynamics and learning well-calibrated multipliers for risk identification.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T13:46:30Z</published>
+    <arxiv:comment>13 pages, 41 figures, 1 tables</arxiv:comment>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Jiaming Zhang</name>
+    </author>
+    <author>
+      <name>Yujie Yang</name>
+    </author>
+    <author>
+      <name>Yao Lyu</name>
+    </author>
+    <author>
+      <name>Shengbo Eben Li</name>
+    </author>
+    <author>
+      <name>Liping Zhang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00664v1</id>
+    <title>InpaintSLat: Inpainting Structured 3D Latents via Initial Noise Optimization</title>
+    <updated>2026-05-01T13:45:25Z</updated>
+    <link href="https://arxiv.org/abs/2605.00664v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00664v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We present a training-free approach for controllable 3D inpainting based on initial noise optimization. In the structured 3D latent diffusion framework, we observe that the underlying geometric structure is established during the early stages of the diffusion process and exhibits high sensitivity to the initial noise. Such characteristics compromise stability in tasks like inpainting and editing, where the model must ensure strict alignment with the existing context while synthesizing a new structure. In this paper, we introduce a strategy to optimize the initial noise within the structured 3D latent diffusion framework, ensuring high-fidelity 3D inpainting. Specifically, we update the initial noise by leveraging a backpropagation approximation grounded in the rectified flow model, with the spectral parameterization specially designed for robust and efficient structured 3D latent optimization. Experiments demonstrate consistent improvements in contextual consistency and prompt alignment over representative training-free inpainting baselines, establishing initial noise control as an independent dimension for 3D inpainting, orthogonal to conventional sampling trajectory manipulation.</summary>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T13:45:25Z</published>
+    <arxiv:comment>project page: https://robot0321.github.io/InpaintSLat/index.html</arxiv:comment>
+    <arxiv:primary_category term="cs.CV"/>
+    <author>
+      <name>Jaeyoung Chung</name>
+    </author>
+    <author>
+      <name>Suyoung Lee</name>
+    </author>
+    <author>
+      <name>Kyoung Mu Lee</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00654v1</id>
+    <title>Reinforcement Learning with Markov Risk Measures and Multipattern Risk Approximation</title>
+    <updated>2026-05-01T13:36:46Z</updated>
+    <link href="https://arxiv.org/abs/2605.00654v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00654v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>For a risk-averse finite-horizon Markov Decision Problem, we introduce a special class of Markov coherent risk measures, called mini-batch measures. We also define the class of multipattern risk-averse problems that generalizes the class of linear systems. We use both concepts in a feature-based $Q$-learning method with multipattern $Q$-factor approximation and we prove a high-probability regret bound of $\mathcal{O}\big(H^2 N^H \sqrt{ K}\big)$, where $H$ is the horizon, $N$ is the mini-batch size, and $K$ is the number of episodes. We also propose an economical version of the $Q$-learning method that streamlines the policy evaluation (backward) step. The theoretical results are illustrated on a stochastic assignment problem and a short-horizon multi-armed bandit problem.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="math.OC" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="stat.ML" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T13:36:46Z</published>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Andrzej Ruszczynski</name>
+    </author>
+    <author>
+      <name>Tiangang Zhang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00650v1</id>
+    <title>AdaMeZO: Adam-style Zeroth-Order Optimizer for LLM Fine-tuning Without Maintaining the Moments</title>
+    <updated>2026-05-01T13:31:35Z</updated>
+    <link href="https://arxiv.org/abs/2605.00650v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00650v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Fine-tuning LLMs is necessary for various dedicated downstream tasks, but classic backpropagation-based fine-tuning methods require substantial GPU memory. To this end, a recent work, MeZO, which relies solely on forward passes to fine-tune LLMs, significantly reduces GPU requirements at the cost of slower convergence due to its indifference to loss landscapes. Standard solutions, such as Adam, explore loss landscapes by estimating the first- and second-order moments and storing them in memory to guide the model's movement through dimensions with lower curvature and vice versa. However, directly applying Adam negates MeZO's advantage as it will triple the memory requirement. In light of this, we propose AdaMeZO, a zeroth-order optimizer that leverages Adam-style first- and second-moment estimates without maintaining them in memory. We present a theoretical analysis of AdaMeZO, corroborated by extensive experiments demonstrating AdaMeZO's performance, showing that AdaMeZO can outperform MeZO while requiring up to $70\%$ fewer forward passes. Trajectory visualizations affirm AdaMeZO's ability to adapt to diverse loss landscapes.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T13:31:35Z</published>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Zhijie Cai</name>
+    </author>
+    <author>
+      <name>Haolong Chen</name>
+    </author>
+    <author>
+      <name>Guangxu Zhu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00644v1</id>
+    <title>Learning Multimodal Energy-Based Model with Multimodal Variational Auto-Encoder via MCMC Revision</title>
+    <updated>2026-05-01T13:25:11Z</updated>
+    <link href="https://arxiv.org/abs/2605.00644v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00644v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Energy-based models (EBMs) are a flexible class of deep generative models and are well-suited to capture complex dependencies in multimodal data. However, learning multimodal EBM by maximum likelihood requires Markov Chain Monte Carlo (MCMC) sampling in the joint data space, where noise-initialized Langevin dynamics often mixes poorly and fails to discover coherent inter-modal relationships. Multimodal VAEs have made progress in capturing such inter-modal dependencies by introducing a shared latent generator and a joint inference model. However, both the shared latent generator and joint inference model are parameterized as unimodal Gaussian (or Laplace), which severely limits their ability to approximate the complex structure induced by multimodal data. In this work, we study the learning problem of the multimodal EBM, shared latent generator, and joint inference model. We present a learning framework that effectively interweaves their MLE updates with corresponding MCMC refinements in both the data and latent spaces. Specifically, the generator is learned to produce coherent multimodal samples that serve as strong initial states for EBM sampling, while the inference model is learned to provide informative latent initializations for generator posterior sampling. Together, these two models serve as complementary models that enable effective EBM sampling and learning, yielding realistic and coherent multimodal EBM samples. Extensive experiments demonstrate superior performance for multimodal synthesis quality and coherence compared to various baselines. We conduct various analyses and ablation studies to validate the effectiveness and scalability of the proposed multimodal framework.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T13:25:11Z</published>
+    <arxiv:comment>Transactions on Machine Learning Research, 2026</arxiv:comment>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Jiali Cui</name>
+    </author>
+    <author>
+      <name>Zhiqiang Lao</name>
+    </author>
+    <author>
+      <name>Heather Yu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00642v1</id>
+    <title>Learn where to Click from Yourself: On-Policy Self-Distillation for GUI Grounding</title>
+    <updated>2026-05-01T13:23:26Z</updated>
+    <link href="https://arxiv.org/abs/2605.00642v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00642v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Graphical User Interface (GUI) grounding maps natural language instructions to the visual coordinates of target elements and serves as a core capability for autonomous GUI agents. Recent reinforcement learning methods (e.g., GRPO) have achieved strong performance, but they rely on expensive multiple rollouts and suffer from sparse signals on hard samples. These limitations make on-policy self-distillation (OPSD), which provides dense token-level supervision from a single rollout, a promising alternative. However, its applicability to GUI grounding remains unexplored. In this paper, we present GUI-SD, the first OPSD framework tailored for GUI grounding. First, it constructs a visually enriched privileged context for the teacher using a target bounding box and a Gaussian soft mask, providing informative guidance without leaking exact coordinates. Second, it employs entropy-guided distillation, which adaptively weights tokens based on digit significance and teacher confidence, concentrating optimization on the most impactful and reliable positions. Extensive experiments on six representative GUI grounding benchmarks show that GUI-SD consistently outperforms GRPO-based methods and naive OPSD in both accuracy and training efficiency. Code and training data are available at https://zhangyan-ucas.github.io/GUI-SD/.</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T13:23:26Z</published>
+    <arxiv:comment>under review</arxiv:comment>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Yan Zhang</name>
+    </author>
+    <author>
+      <name>Daiqing Wu</name>
+    </author>
+    <author>
+      <name>Huawen Shen</name>
+    </author>
+    <author>
+      <name>Yu Zhou</name>
+    </author>
+    <author>
+      <name>Can Ma</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.00639v1</id>
+    <title>Born-Qualified: An Autonomous Framework for Deploying Advanced Energy and Electronic Materials</title>
+    <updated>2026-05-01T13:21:25Z</updated>
+    <link href="https://arxiv.org/abs/2605.00639v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.00639v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Autonomous science is transforming how we discover materials and chemical systems for advanced energy technologies. However, many initially promising systems never reach deployment. This "valley of death" stems from optimization that prioritizes laboratory metrics over industrial viability. We propose a new strategy: "born-qualified" autonomous development, which embeds manufacturability, cost, and durability constraints from the outset. This approach is enabled by four pillars, including the development of multi-objective metrics, causal models, a modular infrastructure, and embedding manufacturing in the discovery loop. Realizing this vision will require sustained, community-wide commitment, but the potential return on that investment is commensurate with the scale of the challenge.</summary>
+    <category term="cond-mat.mtrl-sci" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-01T13:21:25Z</published>
+    <arxiv:comment>14 pages, 2 figures</arxiv:comment>
+    <arxiv:primary_category term="cond-mat.mtrl-sci"/>
+    <author>
+      <name>Steven R. Spurgeon</name>
+    </author>
+    <author>
+      <name>Milad Abolhasani</name>
+    </author>
+    <author>
+      <name>Frederick Baddour</name>
+    </author>
+    <author>
+      <name>Ryan B. Comes</name>
+    </author>
+    <author>
+      <name>Vinayak P. Dravid</name>
+    </author>
+    <author>
+      <name>Hilary Egan</name>
+    </author>
+    <author>
+      <name>Patrick Emami</name>
+    </author>
+    <author>
+      <name>Robert W. Epps</name>
+    </author>
+    <author>
+      <name>Davi M. Fébba</name>
+    </author>
+    <author>
+      <name>Renae Gannon</name>
+    </author>
+    <author>
+      <name>E. Ashley Gaulding</name>
+    </author>
+    <author>
+      <name>Ayana Ghosh</name>
+    </author>
+    <author>
+      <name>Kenny Gruchalla</name>
+    </author>
+    <author>
+      <name>Grace Guinan</name>
+    </author>
+    <author>
+      <name>Taro Hitosugi</name>
+    </author>
+    <author>
+      <name>Michael Holden</name>
+    </author>
+    <author>
+      <name>Sergei V. Kalinin</name>
+    </author>
+    <author>
+      <name>Yangang Liang</name>
+    </author>
+    <author>
+      <name>John S. Mangum</name>
+    </author>
+    <author>
+      <name>Matthew J. Olszta</name>
+    </author>
+    <author>
+      <name>Nathaniel H. Park</name>
+    </author>
+    <author>
+      <name>Axel Palmstrom</name>
+    </author>
+    <author>
+      <name>Michelle A. Smeaton</name>
+    </author>
+    <author>
+      <name>Brooks Tellekamp</name>
+    </author>
+    <author>
+      <name>Nicholas E. Thornburg</name>
+    </author>
+    <author>
+      <name>Raymond R. Unocic</name>
+    </author>
+    <author>
+      <name>Daniela Ushizima</name>
+    </author>
+    <author>
+      <name>Rama K. Vasudevan</name>
+    </author>
+    <author>
+      <name>Robert White</name>
+    </author>
+    <author>
+      <name>Andrew Young</name>
+    </author>
+    <author>
+      <name>Andriy Zakutayev</name>
+    </author>
+  </entry>
+</feed>
