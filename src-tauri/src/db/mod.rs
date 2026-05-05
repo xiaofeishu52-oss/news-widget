@@ -4,6 +4,7 @@
 //!
 //! Spec ref: §5. M0 spike report drives per-source refresh intervals.
 
+pub mod queries;
 pub mod schema;
 
 use rusqlite::Connection;
