@@ -1,4 +1,5 @@
 pub mod db;
+pub mod providers;
 
 #[cfg(target_os = "macos")]
 mod macos_window;
