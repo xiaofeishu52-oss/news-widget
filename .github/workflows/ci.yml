@@ -1,0 +1,49 @@
+name: CI
+
+# Runs on every PR and on every push to main. Splits the work into:
+#   - rust (macOS): fmt + clippy + tests, since some integration tests
+#     and the macos_window module need a real macOS toolchain.
+#   - frontend (ubuntu): typecheck + production vite build, sufficient
+#     to catch the vast majority of UI regressions and 5x cheaper to
+#     run than another macOS minute.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  rust:
+    name: Rust (fmt + clippy + test)
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test --release
+
+  frontend:
+    name: Frontend (typecheck + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # IMPORTANT: pnpm setup must come before setup-node so that the
+      # `cache: pnpm` option below resolves correctly.
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tsc --noEmit
+      - run: pnpm vite build

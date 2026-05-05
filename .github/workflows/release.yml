@@ -1,0 +1,44 @@
+name: Release
+
+# Triggered by `v*` tags (e.g. v0.1.0). Builds a signed-only-by-Apple
+# adhoc .dmg on macos-latest and uploads it as an artifact on the
+# corresponding GitHub Release. Notarisation is intentionally out of
+# scope for S1 — first-launch users still need the right-click → Open
+# dance, which is documented in README.
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  build-and-release:
+    runs-on: macos-latest
+    permissions:
+      # Required by softprops/action-gh-release to push assets onto
+      # the auto-created Release object.
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Tauri app (.dmg + .app)
+        run: pnpm tauri build
+
+      - name: Upload .dmg to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            src-tauri/target/release/bundle/dmg/*.dmg
+          generate_release_notes: true
