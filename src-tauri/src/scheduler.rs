@@ -16,7 +16,7 @@ use chrono::Utc;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::db::{queries, Db};
-use crate::providers::{registry, SourceProvider};
+use crate::providers::{registry, ProviderError, SourceProvider};
 
 /// Lower bound for the backoff window.
 const BACKOFF_INITIAL: Duration = Duration::from_secs(60);
@@ -71,7 +71,27 @@ pub async fn schedule_one(
     );
 
     loop {
-        let result = provider.fetch(&config).await;
+        // Wrap the provider call in `tokio::spawn` so a panic inside
+        // any provider (e.g. a panicking `unwrap()` on a malformed
+        // upstream response) is contained: the runtime catches it and
+        // we observe it as `JoinError::is_panic()`. Without this, an
+        // unwound panic would propagate up `schedule_one` and kill
+        // this entire source loop until the next app restart.
+        let provider_for_task = provider.clone();
+        let config_for_task = config.clone();
+        let join =
+            tokio::spawn(async move { provider_for_task.fetch(&config_for_task).await }).await;
+        let result: Result<_, ProviderError> = match join {
+            Ok(r) => r,
+            Err(e) if e.is_panic() => {
+                tracing::error!(source = id, error = ?e, "provider PANICKED");
+                Err(ProviderError::Parse(format!("provider panic: {e}")))
+            }
+            Err(e) => {
+                tracing::error!(source = id, error = ?e, "provider task cancelled");
+                Err(ProviderError::Parse(format!("task cancelled: {e}")))
+            }
+        };
         let now = Utc::now().timestamp();
         match result {
             Ok(items) => {
