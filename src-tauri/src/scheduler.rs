@@ -131,7 +131,14 @@ pub fn start_all(app: AppHandle) {
             serde_json::from_str(&src.config_json).unwrap_or(serde_json::json!({}));
         let interval = src.refresh_interval_sec.max(60) as u64;
         let app_clone = app.clone();
-        tokio::spawn(async move {
+        // Use Tauri's async_runtime wrapper rather than `tokio::spawn`:
+        // the setup hook runs on the main thread before any Tokio runtime
+        // is bound, so `tokio::spawn` panics with
+        // "there is no reactor running" here. The wrapper lazily attaches
+        // to (or initialises) the runtime that backs Tauri's command
+        // handlers, and the spawned future then sees a normal Tokio
+        // context — including `tokio::time::sleep` used inside the loop.
+        tauri::async_runtime::spawn(async move {
             schedule_one(app_clone, provider, config, interval).await;
         });
         spawned += 1;
