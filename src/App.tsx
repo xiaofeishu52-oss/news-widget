@@ -4,6 +4,7 @@ import { events } from "./lib/tauri";
 import { TitleBar } from "./components/TitleBar";
 import { SourceTabs } from "./components/SourceTabs";
 import { NewsList } from "./components/NewsList";
+import { StatusBar } from "./components/StatusBar";
 
 export default function App() {
   const loadNews = useStore((s) => s.loadNews);
@@ -16,7 +17,11 @@ export default function App() {
 
     // Subscribe once; tear down on unmount.
     const unlisteners: Array<Promise<() => void>> = [
-      events.onNewsUpdated(() => {
+      events.onNewsUpdated((sid) => {
+        // A successful fetch clears any stale error indicator for the
+        // source — without this the StatusBar dot would stay red forever
+        // after the first failure.
+        useStore.getState().clearError(sid);
         void loadNews();
       }),
       events.onSourceError((sid, msg) => {
@@ -42,7 +47,8 @@ export default function App() {
       <div className="flex-1 min-h-0">
         <NewsList />
       </div>
-      {/* SettingsPanel + StatusBar 在 M4 加 */}
+      <StatusBar />
+      {/* SettingsPanel 在 M4 Task 4.3 加 */}
     </div>
   );
 }
