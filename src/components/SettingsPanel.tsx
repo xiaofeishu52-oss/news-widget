@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useStore } from "../store";
 import { api } from "../lib/tauri";
-import type { SourceConfig } from "../types";
+import type { SourceConfig, AppSettings, WindowCorner } from "../types";
 
 interface Props {
   open: boolean;
@@ -18,19 +18,37 @@ const FREQ_OPTIONS = [
   { value: 86400, label: "1 天" },
 ];
 
+const CORNER_OPTIONS: { value: WindowCorner; label: string }[] = [
+  { value: "top-center", label: "上·中" },
+  { value: "top-left", label: "左上" },
+  { value: "top-right", label: "右上" },
+  { value: "bottom-left", label: "左下" },
+  { value: "bottom-right", label: "右下" },
+];
+
+const DEFAULT_APP_SETTINGS: AppSettings = {
+  window_corner: "top-center",
+  autostart: false,
+};
+
 export function SettingsPanel({ open, onClose }: Props) {
   const sources = useStore((s) => s.sources);
   const loadSources = useStore((s) => s.loadSources);
+  const appSettings = useStore((s) => s.appSettings);
+  const updateAppSettings = useStore((s) => s.updateAppSettings);
   const [draft, setDraft] = useState<SourceConfig[]>([]);
+  const [appDraft, setAppDraft] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
 
-  // Snapshot the source list **only** when the panel opens — not when
-  // sources mutate. The plan's [open, sources] deps would clobber the
+  // Snapshot **only** when the panel opens — not when the underlying
+  // store mutates. The plan's [open, sources] deps would clobber the
   // user's in-progress edits if the scheduler emits news_updated and
-  // we trigger loadSources mid-edit. We use the latest sources at open
-  // time and let the user's draft win until they hit save/cancel.
+  // we trigger loadSources mid-edit. The user's draft wins until save
+  // or cancel.
   useEffect(() => {
     if (open) {
-      setDraft(useStore.getState().sources);
+      const s = useStore.getState();
+      setDraft(s.sources);
+      setAppDraft(s.appSettings ?? DEFAULT_APP_SETTINGS);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -49,6 +67,15 @@ export function SettingsPanel({ open, onClose }: Props) {
       ) {
         await api.updateSource(s.id, s.enabled, s.refresh_interval_sec);
       }
+    }
+    // Only hit the app-settings endpoint when something actually changed,
+    // so we don't needlessly bounce the LaunchAgent registration.
+    if (
+      !appSettings ||
+      appSettings.window_corner !== appDraft.window_corner ||
+      appSettings.autostart !== appDraft.autostart
+    ) {
+      await updateAppSettings(appDraft);
     }
     await loadSources();
     onClose();
@@ -77,6 +104,10 @@ export function SettingsPanel({ open, onClose }: Props) {
             </button>
           </header>
           <div className="flex-1 overflow-y-auto no-scrollbar p-3 flex flex-col gap-3">
+            <AppSection draft={appDraft} onChange={setAppDraft} />
+            <div className="text-[10px] uppercase tracking-wider font-mono text-text-tertiary px-1">
+              数据源
+            </div>
             {draft.map((src) => (
               <SourceRow
                 key={src.id}
@@ -104,6 +135,45 @@ export function SettingsPanel({ open, onClose }: Props) {
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+function AppSection({
+  draft,
+  onChange,
+}: {
+  draft: AppSettings;
+  onChange: (next: AppSettings) => void;
+}) {
+  return (
+    <div className="bg-bg-surface border border-subtle rounded-xl p-3 flex flex-col gap-2">
+      <span className="text-[10px] uppercase tracking-wider font-mono text-text-tertiary">
+        应用
+      </span>
+      <label className="flex items-center justify-between text-[12px] text-text-primary">
+        <span>窗口位置</span>
+        <select
+          value={draft.window_corner}
+          onChange={(e) =>
+            onChange({ ...draft, window_corner: e.target.value as WindowCorner })
+          }
+          className="bg-bg-primary border border-subtle rounded-md px-2 py-1 text-[11px] font-mono text-text-secondary"
+        >
+          {CORNER_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex items-center justify-between text-[12px] text-text-primary">
+        <span>开机自启</span>
+        <Toggle
+          checked={draft.autostart}
+          onChange={(v) => onChange({ ...draft, autostart: v })}
+        />
+      </label>
+    </div>
   );
 }
 

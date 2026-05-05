@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { NewsItem, SourceConfig } from "./types";
+import type { NewsItem, SourceConfig, AppSettings } from "./types";
 import { api } from "./lib/tauri";
 
 interface State {
@@ -10,6 +10,7 @@ interface State {
   refreshProgress: { completed: number; total: number } | null;
   errors: Record<string, string>;
   lastUpdated: number | null; // Unix seconds
+  appSettings: AppSettings | null;
 
   loadNews: () => Promise<void>;
   loadSources: () => Promise<void>;
@@ -18,6 +19,8 @@ interface State {
   setError: (sourceId: string, error: string) => void;
   clearError: (sourceId: string) => void;
   setRefreshProgress: (completed: number, total: number) => void;
+  loadAppSettings: () => Promise<void>;
+  updateAppSettings: (next: AppSettings) => Promise<void>;
 }
 
 export const useStore = create<State>((set, get) => ({
@@ -28,6 +31,7 @@ export const useStore = create<State>((set, get) => ({
   refreshProgress: null,
   errors: {},
   lastUpdated: null,
+  appSettings: null,
 
   loadNews: async () => {
     const { selectedSource } = get();
@@ -74,4 +78,16 @@ export const useStore = create<State>((set, get) => ({
 
   setRefreshProgress: (completed, total) =>
     set({ refreshProgress: { completed, total } }),
+
+  loadAppSettings: async () => {
+    const appSettings = await api.getAppSettings();
+    set({ appSettings });
+  },
+
+  updateAppSettings: async (next) => {
+    await api.updateAppSettings(next);
+    // Re-read so we reflect whatever the backend normalised / persisted
+    // (e.g. if it canonicalises an unknown corner to "top-center").
+    await get().loadAppSettings();
+  },
 }));

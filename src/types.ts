@@ -36,3 +36,15 @@ export interface RefreshResult {
 }
 
 export type SourceId = "hackernews" | "arxiv" | "kr36" | "aibase" | "aibotcn";
+
+export type WindowCorner =
+  | "top-center"
+  | "top-left"
+  | "top-right"
+  | "bottom-left"
+  | "bottom-right";
+
+export interface AppSettings {
+  window_corner: WindowCorner;
+  autostart: boolean;
+}

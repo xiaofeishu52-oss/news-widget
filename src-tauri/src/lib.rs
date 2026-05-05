@@ -14,6 +14,10 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
         .setup(|app| {
             // 1. Initialize SQLite at the platform's app-data dir.
             let db_path = app
@@ -38,22 +42,25 @@ pub fn run() {
                     let target_w = (sw / 6.0).clamp(280.0, 480.0);
                     let target_h = (target_w * 1.4).clamp(320.0, 600.0);
                     let _ = window.set_size(tauri::LogicalSize::new(target_w, target_h));
-                    // Default position: horizontally centered, pinned to the
-                    // top of the visible frame with a 16pt margin.
-                    // M4 will expose a setting to choose top-center / corners / custom.
-                    let pos_x = ((sw - target_w) / 2.0).max(0.0);
-                    let pos_y = 16.0;
-                    let _ = window.set_position(tauri::LogicalPosition::new(pos_x, pos_y));
-                    tracing::info!(
-                        sw,
-                        sh,
-                        target_w,
-                        target_h,
-                        pos_x,
-                        pos_y,
-                        "sized and positioned main window (top-center)"
-                    );
+                    tracing::info!(sw, sh, target_w, target_h, "sized main window");
                 }
+
+                // Apply the persisted window corner (falls back to
+                // top-center default if nothing was saved yet).
+                let corner = {
+                    let db = app.state::<db::Db>();
+                    let conn = db.0.lock();
+                    match conn {
+                        Ok(conn) => db::queries::get_setting(&conn, "app")
+                            .ok()
+                            .flatten()
+                            .and_then(|s| serde_json::from_str::<commands::AppSettings>(&s).ok())
+                            .map(|s| s.window_corner)
+                            .unwrap_or_else(|| "top-center".to_string()),
+                        Err(_) => "top-center".to_string(),
+                    }
+                };
+                commands::apply_window_corner_public(&window, &corner);
 
                 // Apply desktop-widget styling.
                 match window.ns_window() {
@@ -83,6 +90,8 @@ pub fn run() {
             commands::update_source,
             commands::refresh_all,
             commands::open_url,
+            commands::get_app_settings,
+            commands::update_app_settings,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

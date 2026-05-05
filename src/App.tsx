@@ -10,11 +10,13 @@ import { SettingsPanel } from "./components/SettingsPanel";
 export default function App() {
   const loadNews = useStore((s) => s.loadNews);
   const loadSources = useStore((s) => s.loadSources);
+  const loadAppSettings = useStore((s) => s.loadAppSettings);
   const [showSettings, setShowSettings] = useState(false);
 
   useEffect(() => {
     void loadSources();
     void loadNews();
+    void loadAppSettings();
 
     // Subscribe once; tear down on unmount.
     const unlisteners: Array<Promise<() => void>> = [
@@ -39,7 +41,7 @@ export default function App() {
         void p.then((unlisten) => unlisten());
       });
     };
-  }, [loadNews, loadSources]);
+  }, [loadNews, loadSources, loadAppSettings]);
 
   return (
     <div className="relative h-full flex flex-col bg-bg-primary/60 backdrop-blur-3xl rounded-2xl border border-subtle overflow-hidden">

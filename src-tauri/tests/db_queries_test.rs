@@ -187,6 +187,30 @@ fn update_source_status_writes_timestamp_and_error() {
 }
 
 #[test]
+fn settings_get_set_round_trip() {
+    let (db, path) = temp_db();
+    let conn = db.0.lock().unwrap();
+
+    // Missing keys must return Ok(None), not an error.
+    let none = queries::get_setting(&conn, "app").unwrap();
+    assert!(none.is_none());
+
+    // Insert.
+    queries::set_setting(&conn, "app", r#"{"window_corner":"top-right"}"#).unwrap();
+    let v1 = queries::get_setting(&conn, "app").unwrap();
+    assert_eq!(v1.as_deref(), Some(r#"{"window_corner":"top-right"}"#));
+
+    // Upsert via ON CONFLICT.
+    queries::set_setting(&conn, "app", r#"{"window_corner":"bottom-left"}"#).unwrap();
+    let v2 = queries::get_setting(&conn, "app").unwrap();
+    assert_eq!(v2.as_deref(), Some(r#"{"window_corner":"bottom-left"}"#));
+
+    drop(conn);
+    drop(db);
+    std::fs::remove_file(&path).ok();
+}
+
+#[test]
 fn update_source_config_toggles_enabled_and_interval() {
     let (db, path) = temp_db();
     let conn = db.0.lock().unwrap();

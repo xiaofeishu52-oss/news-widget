@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { NewsItem, SourceConfig, RefreshResult } from "../types";
+import type { NewsItem, SourceConfig, RefreshResult, AppSettings } from "../types";
 
 // IPC client. All invoke names match #[tauri::command] functions in
 // src-tauri/src/commands.rs, and parameter names use camelCase on the JS
@@ -17,6 +17,11 @@ export const api = {
   refreshAll: () => invoke<RefreshResult>("refresh_all"),
 
   openUrl: (url: string) => invoke<void>("open_url", { url }),
+
+  getAppSettings: () => invoke<AppSettings>("get_app_settings"),
+
+  updateAppSettings: (settings: AppSettings) =>
+    invoke<void>("update_app_settings", { settings }),
 };
 
 // Event subscribers — return the unlisten promise so the caller can dispose.
