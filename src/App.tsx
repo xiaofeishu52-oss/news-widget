@@ -1,51 +1,48 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
-import "./App.css";
+import { useEffect, useState } from "react";
+import { useStore } from "./store";
+import { events } from "./lib/tauri";
+import { TitleBar } from "./components/TitleBar";
+import { SourceTabs } from "./components/SourceTabs";
+import { NewsList } from "./components/NewsList";
 
-function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+export default function App() {
+  const loadNews = useStore((s) => s.loadNews);
+  const loadSources = useStore((s) => s.loadSources);
+  const [, setShowSettings] = useState(false); // SettingsPanel lives in M4
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
-  }
+  useEffect(() => {
+    void loadSources();
+    void loadNews();
+
+    // Subscribe once; tear down on unmount.
+    const unlisteners: Array<Promise<() => void>> = [
+      events.onNewsUpdated(() => {
+        void loadNews();
+      }),
+      events.onSourceError((sid, msg) => {
+        console.warn(`[source ${sid}] ${msg}`);
+        useStore.getState().setError(sid, msg);
+      }),
+      events.onRefreshProgress((c, t) =>
+        useStore.getState().setRefreshProgress(c, t),
+      ),
+    ];
+
+    return () => {
+      unlisteners.forEach((p) => {
+        void p.then((unlisten) => unlisten());
+      });
+    };
+  }, [loadNews, loadSources]);
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
-
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
+    <div className="h-full flex flex-col bg-bg-primary/60 backdrop-blur-3xl rounded-2xl border border-subtle overflow-hidden">
+      <TitleBar onSettings={() => setShowSettings(true)} />
+      <SourceTabs />
+      <div className="flex-1 min-h-0">
+        <NewsList />
       </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
-
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
-        />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
-    </main>
+      {/* SettingsPanel + StatusBar 在 M4 加 */}
+    </div>
   );
 }
-
-export default App;
