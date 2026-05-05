@@ -6,6 +6,7 @@ pub mod aibase;
 pub mod aibotcn;
 pub mod arxiv;
 pub mod hackernews;
+pub mod hfpapers;
 pub mod kr36;
 
 use std::collections::HashMap;
@@ -36,5 +37,6 @@ pub fn registry() -> HashMap<&'static str, Arc<dyn SourceProvider>> {
     m.insert("kr36", Arc::new(kr36::Kr36Source::new()));
     m.insert("aibase", Arc::new(aibase::AIbaseSource::new()));
     m.insert("aibotcn", Arc::new(aibotcn::AiBotCnSource::new()));
+    m.insert("hfpapers", Arc::new(hfpapers::HfPapersSource::new()));
     m
 }

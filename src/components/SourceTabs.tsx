@@ -8,6 +8,7 @@ const TABS = [
   { id: "kr36", label: "36氪" },
   { id: "aibase", label: "AIbase" },
   { id: "aibotcn", label: "ai-bot" },
+  { id: "hfpapers", label: "Papers" },
 ] as const;
 
 export function SourceTabs() {

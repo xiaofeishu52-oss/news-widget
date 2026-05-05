@@ -35,7 +35,13 @@ export interface RefreshResult {
   failed: number;
 }
 
-export type SourceId = "hackernews" | "arxiv" | "kr36" | "aibase" | "aibotcn";
+export type SourceId =
+  | "hackernews"
+  | "arxiv"
+  | "kr36"
+  | "aibase"
+  | "aibotcn"
+  | "hfpapers";
 
 export type WindowCorner =
   | "top-center"

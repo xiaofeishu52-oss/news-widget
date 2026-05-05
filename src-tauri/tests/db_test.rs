@@ -21,11 +21,11 @@ fn init_creates_schema_and_seeds_default_sources() {
     {
         let conn = db.0.lock().unwrap();
 
-        // sources table exists and holds the 5 seeded rows
+        // sources table exists and holds the 6 seeded rows
         let count: i64 = conn
             .query_row("SELECT COUNT(*) FROM sources", [], |r| r.get(0))
             .expect("query sources count");
-        assert_eq!(count, 5, "should have 5 seeded default sources");
+        assert_eq!(count, 6, "should have 6 seeded default sources");
 
         // every seeded id from schema::DEFAULT_SOURCES is present
         for (id, name, kind) in schema::DEFAULT_SOURCES {
@@ -71,7 +71,7 @@ fn init_is_idempotent_on_existing_file() {
     let count: i64 = conn
         .query_row("SELECT COUNT(*) FROM sources", [], |r| r.get(0))
         .expect("query sources count");
-    assert_eq!(count, 5, "re-init must not duplicate seeded rows");
+    assert_eq!(count, 6, "re-init must not duplicate seeded rows");
     drop(conn);
     drop(db2);
     std::fs::remove_file(&path).ok();

@@ -22,6 +22,7 @@ export const SOURCE_BADGE_CLASS: Record<string, string> = {
   kr36: "text-source-kr36",
   aibase: "text-source-aibase",
   aibotcn: "text-source-aibotcn",
+  hfpapers: "text-source-hfpapers",
 };
 
 export function sourceLabel(id: string): string {
@@ -36,6 +37,8 @@ export function sourceLabel(id: string): string {
       return "AIbase";
     case "aibotcn":
       return "ai-bot";
+    case "hfpapers":
+      return "HF Papers";
     default:
       return id;
   }

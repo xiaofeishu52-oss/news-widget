@@ -146,7 +146,8 @@ fn get_sources_returns_seeded_defaults_with_correct_typing() {
     let (db, path) = temp_db();
     let conn = db.0.lock().unwrap();
     let sources = queries::get_sources(&conn).unwrap();
-    assert_eq!(sources.len(), 5);
+    // 6 seeded sources: HN, arXiv, 36kr, AIbase, ai-bot.cn, HF Papers.
+    assert_eq!(sources.len(), 6);
     for s in &sources {
         assert_eq!(s.kind, "http");
         assert!(s.enabled);

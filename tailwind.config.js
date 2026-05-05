@@ -24,6 +24,8 @@ export default {
           kr36: "#00cc66",
           aibase: "#7c8cff",
           aibotcn: "#ff8fa3",
+          // HF brand yellow, slightly desaturated to sit on dark theme.
+          hfpapers: "#ffd76a",
         },
       },
       fontFamily: {

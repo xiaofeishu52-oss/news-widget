@@ -54,14 +54,16 @@ pub const DEFAULT_SOURCES: &[(&str, &str, &str)] = &[
     ("kr36", "36氪 AI", "http"),
     ("aibase", "AIbase Daily", "http"),
     ("aibotcn", "AI 工具集", "http"),
+    ("hfpapers", "HF Papers", "http"),
 ];
 
 /// Per-source default refresh interval in seconds. Values come from the M0
 /// spike report's per-source notes (`docs/.../2026-05-04-m0-spike-report.md`).
 pub fn default_refresh_interval_sec(source_id: &str) -> i64 {
     match source_id {
-        "arxiv" => 86_400, // arXiv asks for politeness; daily is plenty
-        "aibase" => 7_200, // daily-cadence digest, 2h is generous
+        "arxiv" => 86_400,    // arXiv asks for politeness; daily is plenty
+        "hfpapers" => 86_400, // HF curates once per day; matching cadence
+        "aibase" => 7_200,    // daily-cadence digest, 2h is generous
         _ => 3_600,
     }
 }
