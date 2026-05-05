@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "news-widget-app",
+  "productName": "News Widget",
   "version": "0.1.0",
   "identifier": "com.zhangapple.news-widget",
   "build": {
@@ -13,9 +13,21 @@
     "macOSPrivateApi": true,
     "windows": [
       {
-        "title": "news-widget-app",
-        "width": 800,
-        "height": 600
+        "label": "main",
+        "title": "News Widget",
+        "width": 320,
+        "height": 448,
+        "minWidth": 280,
+        "minHeight": 320,
+        "maxWidth": 480,
+        "maxHeight": 600,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": false,
+        "skipTaskbar": true,
+        "visibleOnAllWorkspaces": true,
+        "shadow": false
       }
     ],
     "security": {
